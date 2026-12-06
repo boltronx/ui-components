@@ -249,8 +249,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0(solid-js@1.9.17)
       '@tabler/icons-solidjs':
-        specifier: ^3.50.0
-        version: 3.50.0(solid-js@1.9.17)
+        specifier: ^3.53.0
+        version: 3.53.0(solid-js@1.9.17)
       solid-js:
         specifier: ^1.9.17
         version: 1.9.17
@@ -1831,13 +1831,16 @@ packages:
     peerDependencies:
       react: '>= 16'
 
-  '@tabler/icons-solidjs@3.50.0':
-    resolution: {integrity: sha512-MJbDHBClRypyn80tJ3b9revDeiyB3ddQsp+NAXUA9X0kg3A0B+4RNH27R7incifFNCuW5PSwH9vMJdFhlVJwjA==}
+  '@tabler/icons-solidjs@3.53.0':
+    resolution: {integrity: sha512-kaj0KoB6wx5OGoaDwo0ufkQ0fXyVJh7o3Pvm7CZ0oK3nLl9GiIvZtvSGqYcbvP5DWLUkldVyiU6T5lHHUgXnsQ==}
     peerDependencies:
       solid-js: ^1.4.7
 
   '@tabler/icons@3.50.0':
     resolution: {integrity: sha512-HflLxyrH1cqC7s7jzQGSjpsTAVIoaf7+/yHjbdM59rJQBMjliibp+LYhDPFxOMcwa1M8DNpOk6ENzQiWn9a1Dg==}
+
+  '@tabler/icons@3.53.0':
+    resolution: {integrity: sha512-7V77PESErZob7+Ie4ibDs9tjRoMmZyjr3RpxRK3KLJejwggzxrkhVunbQ7xGYewjwdUyPc6dHpMvvft0prkkzQ==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -4793,12 +4796,14 @@ snapshots:
       '@tabler/icons': 3.50.0
       react: 19.3.1
 
-  '@tabler/icons-solidjs@3.50.0(solid-js@1.9.17)':
+  '@tabler/icons-solidjs@3.53.0(solid-js@1.9.17)':
     dependencies:
-      '@tabler/icons': 3.50.0
+      '@tabler/icons': 3.53.0
       solid-js: 1.9.17
 
   '@tabler/icons@3.50.0': {}
+
+  '@tabler/icons@3.53.0': {}
 
   '@testing-library/dom@10.4.2':
     dependencies:
