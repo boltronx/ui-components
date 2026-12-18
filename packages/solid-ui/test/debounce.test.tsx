@@ -1,5 +1,5 @@
 // Debounced callbacks: what "API ready" means for server search and InputNumber.
-import { createRoot } from "solid-js";
+import { createRoot, flush } from "solid-js";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,8 +16,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/**
+ * Moves the fake clock on and commits what its timers wrote: Solid 2 applies writes in a
+ * microtask, which a synchronous test doesn't reach on its own.
+ */
+// Events fired back to back get a flush() each: in a browser every event is its own task, so the
+// writes of one are committed before the next.
+function advance(ms: number) {
+  vi.advanceTimersByTime(ms);
+  flush();
+}
+
 /** Dropdowns show once positioned, on the next animation frame, which fake timers hold back. */
-const nextFrame = () => vi.advanceTimersByTime(20);
+const nextFrame = () => advance(20);
 
 describe("createDebouncedCall", () => {
   it("calls once typing pauses, and aborts the previous call's signal", () => {
@@ -29,9 +40,9 @@ describe("createDebouncedCall", () => {
       );
       call.schedule("t");
       call.schedule("te");
-      vi.advanceTimersByTime(299);
+      advance(299);
       expect(calls).toHaveLength(0);
-      vi.advanceTimersByTime(1);
+      advance(1);
       expect(calls.map(([value]) => value)).toEqual(["te"]);
 
       call.now("tea");
@@ -42,7 +53,7 @@ describe("createDebouncedCall", () => {
       call.schedule("teas");
       dispose();
       expect(calls[1]![1].aborted).toBe(true);
-      vi.advanceTimersByTime(1000);
+      advance(1000);
       expect(calls).toHaveLength(2);
     });
   });
@@ -69,9 +80,9 @@ describe("createSearchCall", () => {
   it("waits 300ms by default", () => {
     const { search, sent } = setup();
     search.schedule("kiwi");
-    vi.advanceTimersByTime(299);
+    advance(299);
     expect(sent).toEqual([]);
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(sent).toEqual(["kiwi"]);
   });
 
@@ -79,7 +90,7 @@ describe("createSearchCall", () => {
     const { search, sent, signals } = setup(3);
     search.now("kiwi");
     search.schedule("ki");
-    vi.advanceTimersByTime(1000);
+    advance(1000);
     expect(sent).toEqual(["kiwi"]);
     expect(signals[0]!.aborted).toBe(true);
     expect(search.tooShort("ki")).toBe(true);
@@ -100,7 +111,7 @@ describe("createSearchCall", () => {
     search.now("kiwi");
     search.schedule("kiw");
     search.schedule("kiwi");
-    vi.advanceTimersByTime(1000);
+    advance(1000);
     expect(sent).toEqual(["kiwi"]);
     expect(signals[0]!.aborted).toBe(false);
   });
@@ -119,11 +130,13 @@ describe("Select server search", () => {
       />
     ));
     fireEvent.click(screen.getByRole("combobox", { name: "City" }));
+    flush();
     nextFrame();
     // Looked up on each call: the dropdown, and the search in it, are created anew on every open.
     const type = (value: string) => {
       const search = screen.getByRole("searchbox", { name: "Search options" });
       fireEvent.input(search, { target: { value } });
+      flush();
     };
     return { onSearchChange, type };
   }
@@ -134,7 +147,7 @@ describe("Select server search", () => {
     type("ma");
     type("man");
     expect(onSearchChange).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(300);
+    advance(300);
     expect(onSearchChange).toHaveBeenCalledTimes(1);
     expect(onSearchChange).toHaveBeenCalledWith("man", expect.any(AbortSignal));
   });
@@ -145,13 +158,13 @@ describe("Select server search", () => {
       searchMinLengthMessage: "Type 3 letters"
     });
     type("ma");
-    vi.advanceTimersByTime(1000);
+    advance(1000);
     expect(onSearchChange).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("Type 3 letters");
     expect(screen.queryByRole("option")).toBeNull();
 
     type("man");
-    vi.advanceTimersByTime(300);
+    advance(300);
     expect(onSearchChange).toHaveBeenCalledWith("man", expect.any(AbortSignal));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
@@ -159,13 +172,17 @@ describe("Select server search", () => {
   it("resets the search right away on close, only if it searched", () => {
     const { onSearchChange, type } = openSearch({ onSearchChangeDebounceMs: 0 });
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    flush();
     expect(onSearchChange).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("combobox", { name: "City" }));
+
+    flush();
     nextFrame();
     type("man");
     const signal = onSearchChange.mock.calls[0]![1] as AbortSignal;
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    flush();
     expect(onSearchChange).toHaveBeenLastCalledWith("", expect.any(AbortSignal));
     expect(signal.aborted).toBe(true);
   });
@@ -183,13 +200,16 @@ describe("Autocomplete server search", () => {
     ));
     const input = screen.getByLabelText("City");
     fireEvent.focus(input);
+    flush();
     fireEvent.input(input, { target: { value: "ma" } });
+    flush();
     nextFrame();
     expect(onSearchChange).not.toHaveBeenCalled();
 
     // Picked before the pause ends: neither the typed "ma" nor the picked label is searched.
     fireEvent.click(screen.getByRole("option", { name: "Manila" }));
-    vi.advanceTimersByTime(1000);
+    flush();
+    advance(1000);
     expect(onSearchChange).not.toHaveBeenCalled();
     expect(input).toHaveValue("Manila");
   });
@@ -203,16 +223,23 @@ describe("InputSearch onSearch", () => {
     const input = screen.getByLabelText("Search");
 
     fireEvent.input(input, { target: { value: "t" } });
+
+    flush();
     fireEvent.input(input, { target: { value: "te" } });
+    flush();
     expect(onInput).toHaveBeenCalledTimes(2);
     expect(onSearch).not.toHaveBeenCalled();
 
     fireEvent.keyDown(input, { key: "Enter" });
+
+    flush();
     expect(onSearch).toHaveBeenCalledWith("te", expect.any(AbortSignal));
-    vi.advanceTimersByTime(1000);
+    advance(1000);
     expect(onSearch).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    flush();
     expect(onSearch).toHaveBeenLastCalledWith("", expect.any(AbortSignal));
     expect(onSearch).toHaveBeenCalledTimes(2);
   });
@@ -222,11 +249,14 @@ describe("InputSearch onSearch", () => {
     render(() => <InputSearch label="Search" onSearch={onSearch} onSearchMinLength={3} />);
     const input = screen.getByLabelText("Search");
     fireEvent.input(input, { target: { value: "te" } });
+    flush();
     fireEvent.keyDown(input, { key: "Enter" });
-    vi.advanceTimersByTime(1000);
+    flush();
+    advance(1000);
     expect(onSearch).not.toHaveBeenCalled();
     fireEvent.input(input, { target: { value: "tea" } });
-    vi.advanceTimersByTime(300);
+    flush();
+    advance(300);
     expect(onSearch).toHaveBeenCalledWith("tea", expect.any(AbortSignal));
   });
 });
@@ -237,14 +267,19 @@ describe("InputNumber onInput", () => {
     render(() => <InputNumber label="Amount" onInput={onInput} />);
     const input = screen.getByLabelText("Amount");
     fireEvent.focus(input);
+    flush();
     fireEvent.input(input, { target: { value: "12" } });
-    vi.advanceTimersByTime(399);
+    flush();
+    advance(399);
     expect(onInput).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(onInput).toHaveBeenCalledWith(12, expect.any(AbortSignal));
 
     fireEvent.input(input, { target: { value: "123" } });
+
+    flush();
     fireEvent.blur(input);
+    flush();
     expect(onInput).toHaveBeenLastCalledWith(123, expect.any(AbortSignal));
     expect((onInput.mock.calls[0]![1] as AbortSignal).aborted).toBe(true);
   });

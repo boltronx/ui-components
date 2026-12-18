@@ -1,5 +1,5 @@
-import { createRoot, createSignal, For, type JSX, Show } from "solid-js";
-import { render } from "solid-js/web";
+import { createRoot, createSignal, For, Show } from "solid-js";
+import { type JSX, render } from "@solidjs/web";
 
 import { CloseIcon, ErrorIcon, InfoIcon, SuccessIcon, WarningIcon } from "../../icons";
 
@@ -188,10 +188,14 @@ function display(queued: QueuedMessage) {
   const id = ++idCounter;
   visibleCount++;
 
-  // Each message owns its exiting signal inside a root so it has a proper
-  // reactive owner and is cleaned up when the message is removed.
-  createRoot(dispose => {
+  // Each message owns its exiting signal inside a root so it has a proper reactive owner and is
+  // cleaned up when the message is removed. The root only builds the item: Solid 2 doesn't allow
+  // writing reactive state from inside an owner, so the list is updated after it.
+  const item = createRoot(dispose => {
     const [exiting, setExiting] = createSignal(false);
+    // Read by the timers and handlers below. Not `exiting()`: a write is only read back once Solid
+    // commits it, so a second close in the same tick would see the message as still showing.
+    let closed = false;
     // The duration starts when the message appears, not while it waits in the queue.
     const persistent = isPersistent(seconds);
     let remaining = persistent ? 0 : Math.min(seconds * 1000, MAX_DELAY);
@@ -201,7 +205,8 @@ function display(queued: QueuedMessage) {
 
     const dismiss = () => {
       // Closed by the button, by its close function or by the timer: whichever comes first.
-      if (exiting()) return;
+      if (closed) return;
+      closed = true;
       clearTimeout(dismissTimer);
       dismissTimer = undefined;
       setExiting(true);
@@ -215,13 +220,13 @@ function display(queued: QueuedMessage) {
     };
 
     const resume = () => {
-      if (persistent || exiting() || dismissTimer !== undefined) return;
+      if (persistent || closed || dismissTimer !== undefined) return;
       startedAt = performance.now();
       dismissTimer = setTimeout(dismiss, remaining);
     };
 
     const pause = () => {
-      if (exiting() || dismissTimer === undefined) return;
+      if (closed || dismissTimer === undefined) return;
       clearTimeout(dismissTimer);
       dismissTimer = undefined;
       remaining = Math.max(0, remaining - (performance.now() - startedAt));
@@ -236,19 +241,21 @@ function display(queued: QueuedMessage) {
       else resume();
     };
 
-    // The item object is never replaced — only `exiting` (a signal) changes.
-    // This keeps <For> from recreating DOM nodes during the exit transition.
-    setMessages!(prev => [
-      ...prev,
-      { id, type, text, icon, closable, exiting, hold, close: dismiss }
-    ]);
-    queued.close = dismiss;
-    announce!(type, text);
-    if (!persistent) {
+    const start = () => {
+      if (persistent) return;
       startedAt = performance.now();
       dismissTimer = setTimeout(dismiss, remaining);
-    }
+    };
+    return { id, type, text, icon, closable, exiting, hold, close: dismiss, start };
   });
+
+  // The item object is never replaced — only `exiting` (a signal) changes.
+  // This keeps <For> from recreating DOM nodes during the exit transition.
+  const { start, ...shown } = item;
+  setMessages!(prev => [...prev, shown]);
+  queued.close = item.close;
+  announce!(type, text);
+  start();
 }
 
 export interface MessageConfig {

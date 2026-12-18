@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
 import { render } from "@solidjs/testing-library";
+import type { JSX } from "@solidjs/web";
 
 /**
  * Resets a form in the order a browser uses when the user clicks a reset button: the reset event,

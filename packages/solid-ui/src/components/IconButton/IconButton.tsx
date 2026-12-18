@@ -1,12 +1,5 @@
-import {
-  createEffect,
-  createSignal,
-  createUniqueId,
-  type JSX,
-  onCleanup,
-  Show,
-  splitProps
-} from "solid-js";
+import { createEffect, createSignal, createUniqueId, omit, Show } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { type BaseProps, cx } from "../../utils/style";
 import { FloatingPanel } from "../FloatingPanel/FloatingPanel";
@@ -27,7 +20,8 @@ export interface IconButtonProps extends NativeButtonProps, BaseProps {
 }
 
 export function IconButton(props: IconButtonProps) {
-  const [local, others] = splitProps(props, [
+  const others = omit(
+    props,
     "children",
     "class",
     "style",
@@ -37,7 +31,7 @@ export function IconButton(props: IconButtonProps) {
     "autoFocus",
     "type",
     "ref"
-  ]);
+  );
   const tooltipId = `bx-tooltip-${createUniqueId()}`;
   const [hovered, setHovered] = createSignal(false);
   const [focused, setFocused] = createSignal(false);
@@ -46,23 +40,25 @@ export function IconButton(props: IconButtonProps) {
   // Escape hides a showing tooltip until the pointer leaves or focus moves (WCAG 1.4.13). It is
   // handled in the capture phase, so the same Escape does not also close a modal or menu behind
   // the button, whose document listeners may have been added first.
-  createEffect(() => {
-    if (!local.tooltip || dismissed() || !(hovered() || focused())) return;
+  // Shown on mouse hover (not a tap) and on keyboard focus, until Escape dismisses it.
+  const showTooltip = () => !!props.tooltip && !dismissed() && (hovered() || focused());
+
+  createEffect(showTooltip, showing => {
+    if (!showing) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       setDismissed(true);
     };
     document.addEventListener("keydown", dismissOnEscape, true);
-    onCleanup(() => document.removeEventListener("keydown", dismissOnEscape, true));
+    return () => document.removeEventListener("keydown", dismissOnEscape, true);
   });
 
-  const reset = () => {
-    if (!hovered() && !focused()) setDismissed(false);
+  // Takes the other state as it is: a write is only read back once Solid commits it, so the one
+  // just made here would still read as before.
+  const resetIfLeft = (stillHere: boolean) => {
+    if (!stillHere) setDismissed(false);
   };
-
-  // Shown on mouse hover (not a tap) and on keyboard focus, until Escape dismisses it.
-  const showTooltip = () => !!local.tooltip && !dismissed() && (hovered() || focused());
   let buttonRef: HTMLButtonElement | undefined;
 
   const button = () => (
@@ -70,48 +66,48 @@ export function IconButton(props: IconButtonProps) {
       {...others}
       ref={el => {
         buttonRef = el;
-        if (local.autoFocus) queueMicrotask(() => el.focus());
-        local.ref?.(el);
+        if (props.autoFocus) queueMicrotask(() => el.focus());
+        props.ref?.(el);
       }}
-      type={local.type ?? "button"}
-      class={cx("bx-IconButton", local.class)}
-      style={local.style}
-      data-color={local.color ?? "default"}
-      data-bordered={local.bordered ? "" : undefined}
-      aria-label={others["aria-label"] ?? local.tooltip}
+      type={props.type ?? "button"}
+      class={cx("bx-IconButton", props.class)}
+      style={props.style}
+      data-color={props.color ?? "default"}
+      data-bordered={props.bordered ? "" : undefined}
+      aria-label={others["aria-label"] ?? props.tooltip}
       // The tooltip already names the button; it only describes it when aria-label names it, and
       // then joins any description the caller gave.
       aria-describedby={
         cx(
           others["aria-describedby"],
-          local.tooltip && others["aria-label"] ? tooltipId : undefined
+          props.tooltip && others["aria-label"] ? tooltipId : undefined
         ) || undefined
       }
     >
-      {local.children}
+      {props.children}
     </button>
   );
 
   return (
-    <Show when={local.tooltip} fallback={button()}>
+    <Show when={props.tooltip} fallback={button()}>
       <span
         class="bx-IconButton-wrapper"
         data-tooltip-dismissed={dismissed() ? "" : undefined}
         onPointerEnter={event => event.pointerType === "mouse" && setHovered(true)}
         onPointerLeave={() => {
           setHovered(false);
-          reset();
+          resetIfLeft(focused());
         }}
         onFocusIn={event => setFocused((event.target as HTMLElement).matches(":focus-visible"))}
         onFocusOut={() => {
           setFocused(false);
-          reset();
+          resetIfLeft(hovered());
         }}
       >
         {button()}
         {/* What screen readers read; it stays next to the button so aria-describedby can point at it. */}
         <span id={tooltipId} role="tooltip" class="bx-visually-hidden">
-          {local.tooltip}
+          {props.tooltip}
         </span>
         {/*
           What is seen, portaled to <body>: a Card, Table or ScrollArea that clips its overflow
@@ -125,7 +121,7 @@ export function IconButton(props: IconButtonProps) {
           exitDuration={140}
           class="bx-IconButton-tooltip"
         >
-          <span aria-hidden="true">{local.tooltip}</span>
+          <span aria-hidden="true">{props.tooltip}</span>
         </FloatingPanel>
       </span>
     </Show>

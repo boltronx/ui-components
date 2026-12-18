@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { omit } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { type CheckboxBaseProps, CheckboxControl } from "../Checkbox/Checkbox";
 
@@ -19,15 +20,15 @@ export interface SwitchProps extends CheckboxBaseProps {
  * under `name` while on, nothing while off.
  */
 export function Switch(props: SwitchProps) {
-  const [local, rest] = splitProps(props, ["size", "onLabel", "offLabel", "thumbIcon"]);
-  const withLabels = () => local.onLabel !== undefined || local.offLabel !== undefined;
+  const rest = omit(props, "size", "onLabel", "offLabel", "thumbIcon");
+  const withLabels = () => props.onLabel !== undefined || props.offLabel !== undefined;
 
   return (
     <CheckboxControl
       {...rest}
       variant="switch"
       rootProps={{
-        "data-size": local.size ?? "md",
+        "data-size": props.size ?? "md",
         "data-with-labels": withLabels() ? "" : undefined
       }}
       renderControl={input => (
@@ -36,11 +37,11 @@ export function Switch(props: SwitchProps) {
         <span class="bx-Switch-control">
           {input}
           <span class="bx-Switch-track" aria-hidden="true">
-            {local.onLabel !== undefined && <span class="bx-Switch-onLabel">{local.onLabel}</span>}
-            {local.offLabel !== undefined && (
-              <span class="bx-Switch-offLabel">{local.offLabel}</span>
+            {props.onLabel !== undefined && <span class="bx-Switch-onLabel">{props.onLabel}</span>}
+            {props.offLabel !== undefined && (
+              <span class="bx-Switch-offLabel">{props.offLabel}</span>
             )}
-            <span class="bx-Switch-thumb">{local.thumbIcon}</span>
+            <span class="bx-Switch-thumb">{props.thumbIcon}</span>
           </span>
         </span>
       )}

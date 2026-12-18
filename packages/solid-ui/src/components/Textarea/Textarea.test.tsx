@@ -11,7 +11,7 @@ import { Textarea } from "./Textarea";
 describe("Textarea", () => {
   it("submits, counts and resets to defaultValue", async () => {
     const { data, reset } = renderInForm(() => (
-      <Textarea label="Notes" name="notes" defaultValue="hi" showCount maxLength={10} />
+      <Textarea label="Notes" name="notes" defaultValue="hi" showCount maxlength={10} />
     ));
     const textarea = screen.getByLabelText("Notes");
     expect(screen.getByText("2/10")).toBeInTheDocument();

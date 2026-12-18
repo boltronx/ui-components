@@ -1,4 +1,4 @@
-import { type Accessor, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import { type Accessor, createMemo, createSignal, onSettled, untrack } from "solid-js";
 
 /**
  * Runs `handler` when the element's form is reset. The reset event fires before the browser
@@ -6,12 +6,12 @@ import { type Accessor, createMemo, createSignal, onCleanup, onMount, untrack } 
  * must see or override the restored controls goes through `afterFormReset`.
  */
 export function onFormReset(element: Accessor<HTMLElement | undefined>, handler: () => void) {
-  onMount(() => {
+  onSettled(() => {
     const el = element();
     const form = (el as HTMLInputElement | undefined)?.form ?? el?.closest("form");
     if (!form) return;
     form.addEventListener("reset", handler);
-    onCleanup(() => form.removeEventListener("reset", handler));
+    return () => form.removeEventListener("reset", handler);
   });
 }
 
@@ -58,7 +58,12 @@ export function createControllableSignal<T>(options: {
   // there would make Solid create a computation that is never disposed.
   const controlled = createMemo(options.value);
   const defaultValue = createMemo(options.defaultValue);
-  const [internal, setInternal] = createSignal<T>(untrack(defaultValue));
+  const [internal, setInternal] = createSignal<T>(
+    // Not a function: createSignal would take one as the compute of a derived signal. The type is
+    // Solid's own, from createSignal's value overload.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+    untrack(defaultValue) as Exclude<T, Function>
+  );
   const isControlled = () => controlled() !== undefined;
   const value = () => (isControlled() ? (controlled() as T) : internal());
   /** Stores the value when uncontrolled; a controlled parent applies it through `value`. */

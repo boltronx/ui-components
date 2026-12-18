@@ -5,14 +5,14 @@ import {
   createRoot,
   createSignal,
   createUniqueId,
+  flush,
   For,
-  type JSX,
+  omit,
   onCleanup,
   Show,
-  splitProps,
   useContext
 } from "solid-js";
-import { Portal, render } from "solid-js/web";
+import { type JSX, Portal, render } from "@solidjs/web";
 
 import { CloseIcon } from "../../icons";
 import { cx, type StyleProp } from "../../utils/style";
@@ -125,9 +125,12 @@ function ModalContainer() {
   getModals = modals;
   setModals = setModalList;
 
-  createEffect(() => {
-    document.documentElement.classList.toggle("bx-scroll-locked", modals().length > 0);
-  });
+  createEffect(
+    () => modals().length > 0,
+    locked => {
+      document.documentElement.classList.toggle("bx-scroll-locked", locked);
+    }
+  );
   onCleanup(() => {
     document.documentElement.classList.remove("bx-scroll-locked");
     // An unmounted ModalHost hands over to a fresh container on the next open.
@@ -175,7 +178,7 @@ const TitleIdContext = createContext<string>();
 function ModalRoot(props: ModalSectionProps & { "aria-label"?: string }) {
   const titleId = `bx-modal-title-${createUniqueId()}`;
   return (
-    <TitleIdContext.Provider value={titleId}>
+    <TitleIdContext value={titleId}>
       <section
         class={cx("bx-Modal-card", props.class)}
         role="dialog"
@@ -187,7 +190,7 @@ function ModalRoot(props: ModalSectionProps & { "aria-label"?: string }) {
       >
         {props.children}
       </section>
-    </TitleIdContext.Provider>
+    </TitleIdContext>
   );
 }
 
@@ -237,12 +240,12 @@ function ModalHeader(
 }
 
 function ModalBody(props: ScrollAreaProps) {
-  const [local, rest] = splitProps(props, ["class", "viewportClass"]);
+  const rest = omit(props, "class", "viewportClass");
   return (
     <ScrollArea
       {...rest}
-      class={cx("bx-Modal-body", local.class)}
-      viewportClass={cx("bx-Modal-viewport", local.viewportClass)}
+      class={cx("bx-Modal-body", props.class)}
+      viewportClass={cx("bx-Modal-viewport", props.viewportClass)}
     />
   );
 }
@@ -289,7 +292,9 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
   };
 
   return new Promise<T | ModalDismissReason | undefined>(resolve => {
-    createRoot(dispose => {
+    // The root only builds the item: Solid 2 doesn't allow writing reactive state from inside an
+    // owner, so the list is updated after it.
+    const item = createRoot(dispose => {
       const [exiting, setExiting] = createSignal(false);
       const [locked, setLocked] = createSignal(false);
       let closed = false;
@@ -319,6 +324,8 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
         requestAnimationFrame(() => {
           window.setTimeout(() => {
             setModals?.(prev => prev.filter(item => item.id !== id));
+            // Committed now, so the dialog is gone from the page before focus is checked.
+            flush();
             // Only when focus was lost with the modal, so a field the app focused keeps it.
             const focusLost = !document.activeElement || document.activeElement === document.body;
             if (focusLost && opener?.isConnected) opener.focus();
@@ -351,21 +358,19 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
 
       window.addEventListener("keydown", onKeyDown);
 
-      setModals?.(prev => [
-        ...prev,
-        {
-          id,
-          renderContent: options.content,
-          close,
-          requestDismiss,
-          destroy,
-          lock: (value: boolean) => setLocked(value),
-          locked,
-          exiting,
-          options: resolvedOptions
-        } as unknown as ModalItem
-      ]);
+      return {
+        id,
+        renderContent: options.content,
+        close,
+        requestDismiss,
+        destroy,
+        lock: (value: boolean) => setLocked(value),
+        locked,
+        exiting,
+        options: resolvedOptions
+      } as unknown as ModalItem;
     });
+    setModals?.(prev => [...prev, item]);
   });
 }
 

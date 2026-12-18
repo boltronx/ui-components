@@ -1,15 +1,8 @@
-import type { JSX, ValidComponent } from "solid-js";
-import {
-  children as resolveChildren,
-  createEffect,
-  createMemo,
-  createSignal,
-  Show
-} from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { children as resolveChildren, createMemo, createSignal, Show } from "solid-js";
+import { dynamic, type JSX, type ValidComponent } from "@solidjs/web";
 
 import { ChevronRightIcon } from "../../icons";
-import { type BaseProps, cx } from "../../utils/style";
+import { ariaBoolean, type BaseProps, cx } from "../../utils/style";
 
 export interface NavlinkProps extends BaseProps {
   /** Element or component to render, e.g. a router's `A`. Default "a" with `href`, else "div". */
@@ -44,11 +37,10 @@ export function Navlink(props: NavlinkProps) {
   const isDiv = createMemo(() => !props.href && (!props.component || props.component === "div"));
   const disabled = createMemo(() => props.disabled === true);
   const controlled = createMemo(() => props.opened !== undefined);
-  const [opened, setOpened] = createSignal(false);
-
-  createEffect(() => {
-    if (props.opened !== undefined) setOpened(props.opened);
-  });
+  // Follows `opened` while it is set and keeps the last state otherwise; a click toggles it.
+  const [opened, setOpened] = createSignal<boolean>(prev => props.opened ?? prev ?? false);
+  // Made once: a stable component that swaps the element when the props change.
+  const Root = dynamic(() => props.component ?? (props.href ? "a" : "div"));
 
   const activate = (event: MouseEvent) => {
     if (disabled()) {
@@ -69,8 +61,7 @@ export function Navlink(props: NavlinkProps) {
 
   return (
     <div class="bx-Navlink-root">
-      <Dynamic
-        component={props.component ?? (props.href ? "a" : "div")}
+      <Root
         class={cx("bx-Navlink", props.class)}
         style={props.style}
         data-active={props.active ? "" : undefined}
@@ -81,11 +72,11 @@ export function Navlink(props: NavlinkProps) {
         rel={props.rel}
         onClick={activate}
         onKeyDown={isDiv() ? handleKeyDown : undefined}
-        aria-disabled={props.disabled || undefined}
+        aria-disabled={ariaBoolean(props.disabled || undefined)}
         aria-current={props.active && props.href ? "page" : undefined}
-        aria-expanded={hasChildren() ? opened() : undefined}
+        aria-expanded={ariaBoolean(hasChildren() ? opened() : undefined)}
         role={isDiv() ? "button" : undefined}
-        tabIndex={isDiv() && !props.disabled ? 0 : undefined}
+        tabindex={isDiv() && !props.disabled ? 0 : undefined}
       >
         {props.leftSection ? <span class="bx-Navlink-section">{props.leftSection}</span> : null}
         <span class="bx-Navlink-label">{props.label}</span>
@@ -94,7 +85,7 @@ export function Navlink(props: NavlinkProps) {
             {props.chevronIcon ?? <ChevronRightIcon />}
           </span>
         </Show>
-      </Dynamic>
+      </Root>
 
       <Show when={hasChildren()}>
         <div class="bx-Navlink-collapse" data-opened={opened() ? "" : undefined} inert={!opened()}>

@@ -1,12 +1,29 @@
+import { flush } from "solid-js";
 import { fireEvent, screen, within } from "@solidjs/testing-library";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { message } from "./Message";
 
+/**
+ * Moves the fake clock on and commits what its timers wrote: Solid 2 applies writes in a
+ * microtask, which a synchronous test doesn't reach on its own.
+ */
+function advance(ms: number) {
+  vi.advanceTimersByTime(ms);
+  flush();
+}
+
 /** A message's text on screen, not the copy a live region announces. */
-const shownText = (text: string) => screen.getByText(text, { selector: ".bx-Message-text" });
-const queryShownText = (text: string) => screen.queryByText(text, { selector: ".bx-Message-text" });
+// Each commits pending writes first, so a message shown just before is on the page.
+const shownText = (text: string) => {
+  flush();
+  return screen.getByText(text, { selector: ".bx-Message-text" });
+};
+const queryShownText = (text: string) => {
+  flush();
+  return screen.queryByText(text, { selector: ".bx-Message-text" });
+};
 
 // The container is created once and lives on document.body, outside the per-test cleanup, so
 // every test waits for its own messages to leave.
@@ -22,7 +39,7 @@ describe("message", () => {
 
   it("announces messages in a polite live region", () => {
     message.success("Saved");
-    vi.advanceTimersByTime(50);
+    advance(50);
     const status = screen.getByRole("status", { name: "Notifications" });
     expect(status).toHaveTextContent("Saved");
     expect(screen.getByRole("alert")).toHaveTextContent("");
@@ -34,7 +51,7 @@ describe("message", () => {
 
   it("announces errors as an alert, and only there", () => {
     message.error("Payment failed");
-    vi.advanceTimersByTime(50);
+    advance(50);
     expect(screen.getByRole("alert")).toHaveTextContent("Error: Payment failed");
     expect(screen.getByRole("status", { name: "Notifications" })).toHaveTextContent("");
     // The list on screen isn't a live region, so its text isn't announced a second time.
@@ -45,11 +62,11 @@ describe("message", () => {
   it("keeps every error on screen readable, after its announcement has gone", () => {
     message.error("Payment failed", 0);
     message.error("Address invalid", 0);
-    vi.advanceTimersByTime(50);
+    advance(50);
     expect(screen.getByRole("alert")).toHaveTextContent("Error: Payment failed");
     expect(screen.getByRole("alert")).toHaveTextContent("Error: Address invalid");
 
-    vi.advanceTimersByTime(10_000);
+    advance(10_000);
     expect(screen.getByRole("alert")).toHaveTextContent("");
     const list = screen.getByRole("region", { name: "Notifications" });
     for (const text of ["Payment failed", "Address invalid"]) {
@@ -70,9 +87,9 @@ describe("message", () => {
 
   it("announces the same error twice in a row", () => {
     message.error("Retry failed");
-    vi.advanceTimersByTime(50);
+    advance(50);
     message.error("Retry failed");
-    vi.advanceTimersByTime(50);
+    advance(50);
     expect(within(screen.getByRole("alert")).getAllByText("Error: Retry failed")).toHaveLength(2);
   });
 
@@ -80,11 +97,11 @@ describe("message", () => {
     message.info("Heads up", 2);
     const item = shownText("Heads up").closest(".bx-Message-item")!;
 
-    vi.advanceTimersByTime(1999);
+    advance(1999);
     expect(item).not.toHaveAttribute("data-exiting");
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(item).toHaveAttribute("data-exiting");
-    vi.advanceTimersByTime(320);
+    advance(320);
     expect(queryShownText("Heads up")).toBeNull();
   });
 
@@ -92,15 +109,15 @@ describe("message", () => {
     message.error("Failed", 2);
     const item = shownText("Failed").closest(".bx-Message-item")!;
 
-    vi.advanceTimersByTime(1500);
+    advance(1500);
     fireEvent.pointerEnter(item);
-    vi.advanceTimersByTime(10_000);
+    advance(10_000);
     expect(item).not.toHaveAttribute("data-exiting");
 
     fireEvent.pointerLeave(item);
-    vi.advanceTimersByTime(499);
+    advance(499);
     expect(item).not.toHaveAttribute("data-exiting");
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(item).toHaveAttribute("data-exiting");
   });
 
@@ -109,21 +126,21 @@ describe("message", () => {
     const item = shownText("Saved").closest(".bx-Message-item")!;
     const close = screen.getByRole("button", { name: "Close notification" });
 
-    vi.advanceTimersByTime(1500);
+    advance(1500);
     fireEvent.focusIn(close);
-    vi.advanceTimersByTime(10_000);
+    advance(10_000);
     expect(item).not.toHaveAttribute("data-exiting");
 
     // The pointer leaving doesn't restart it while focus is still inside.
     fireEvent.pointerEnter(item);
     fireEvent.pointerLeave(item);
-    vi.advanceTimersByTime(10_000);
+    advance(10_000);
     expect(item).not.toHaveAttribute("data-exiting");
 
     fireEvent.focusOut(close, { relatedTarget: document.body });
-    vi.advanceTimersByTime(499);
+    advance(499);
     expect(item).not.toHaveAttribute("data-exiting");
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(item).toHaveAttribute("data-exiting");
   });
 
@@ -132,7 +149,7 @@ describe("message", () => {
     const closeMonth = message.info("A month", 30 * 24 * 60 * 60);
     const forever = shownText("Forever").closest(".bx-Message-item")!;
     const month = shownText("A month").closest(".bx-Message-item")!;
-    vi.advanceTimersByTime(60_000);
+    advance(60_000);
     expect(forever).not.toHaveAttribute("data-exiting");
     expect(month).not.toHaveAttribute("data-exiting");
     // Infinity never leaves on its own, so it can be closed.
@@ -144,7 +161,7 @@ describe("message", () => {
   it("uses longer defaults for errors than for successes", () => {
     message.success("Done");
     message.error("Broken");
-    vi.advanceTimersByTime(3000);
+    advance(3000);
     expect(shownText("Done").closest(".bx-Message-item")).toHaveAttribute("data-exiting");
     expect(shownText("Broken").closest(".bx-Message-item")).not.toHaveAttribute("data-exiting");
   });
@@ -155,16 +172,16 @@ describe("message", () => {
     expect(queryShownText("Message 4")).toBeNull();
 
     // The first three leave together; the queued two come in as they start leaving.
-    vi.advanceTimersByTime(2000);
+    advance(2000);
     expect(shownText("Message 4")).toBeInTheDocument();
     expect(shownText("Message 5")).toBeInTheDocument();
     const fourth = shownText("Message 4").closest(".bx-Message-item")!;
     expect(fourth).not.toHaveAttribute("data-exiting");
 
     // Its own two seconds, not two seconds from when it was queued.
-    vi.advanceTimersByTime(1999);
+    advance(1999);
     expect(fourth).not.toHaveAttribute("data-exiting");
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(fourth).toHaveAttribute("data-exiting");
   });
 
@@ -174,7 +191,7 @@ describe("message", () => {
       message.success("First", 2);
       message.success("Second", 2);
       expect(queryShownText("Second")).toBeNull();
-      vi.advanceTimersByTime(2000);
+      advance(2000);
       expect(shownText("Second")).toBeInTheDocument();
     } finally {
       message.config({ limit: 3 });
@@ -185,6 +202,7 @@ describe("message", () => {
     message.success("Saved", { closable: true });
     const item = shownText("Saved").closest(".bx-Message-item")!;
     fireEvent.click(screen.getByRole("button", { name: "Close notification" }));
+    flush();
     expect(item).toHaveAttribute("data-exiting");
   });
 
@@ -193,9 +211,10 @@ describe("message", () => {
     const item = shownText("Connection lost").closest(".bx-Message-item")!;
     fireEvent.pointerEnter(item);
     fireEvent.pointerLeave(item);
-    vi.advanceTimersByTime(60_000);
+    advance(60_000);
     expect(item).not.toHaveAttribute("data-exiting");
     fireEvent.click(screen.getByRole("button", { name: "Close notification" }));
+    flush();
     expect(item).toHaveAttribute("data-exiting");
   });
 
@@ -231,7 +250,7 @@ describe("message config", () => {
     message.config({ limit: NaN });
     try {
       message.success("Still shown", 2);
-      expect(screen.getByText("Still shown")).toBeInTheDocument();
+      expect(shownText("Still shown")).toBeInTheDocument();
     } finally {
       message.config({ limit: 3 });
     }

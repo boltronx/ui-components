@@ -16,9 +16,7 @@ export default [
       "**/coverage/**",
       "**/node_modules/**",
       "**/.next/**",
-      "**/next-env.d.ts",
-      "**/.vinxi/**",
-      "**/.output/**"
+      "**/next-env.d.ts"
     ]
   },
   js.configs.recommended,

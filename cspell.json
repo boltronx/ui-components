@@ -10,9 +10,7 @@
     "pnpm-lock.yaml",
     ".git/**",
     "**/.next/**",
-    "**/next-env.d.ts",
-    "**/.vinxi/**",
-    "**/.output/**"
+    "**/next-env.d.ts"
   ],
   "words": [
     "attw",
@@ -52,7 +50,6 @@
     "unhover",
     "unlayered",
     "unstub",
-    "vinxi",
     "zizmor",
     "zizmorcore"
   ]

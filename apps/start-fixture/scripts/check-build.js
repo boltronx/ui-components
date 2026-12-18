@@ -4,12 +4,13 @@
 //   pnpm --filter start-fixture build && pnpm --filter start-fixture test
 import { existsSync } from "node:fs";
 
-const entry = new URL("../dist/server/entry-server.js", import.meta.url);
+const entry = new URL("../dist/server/server.js", import.meta.url);
 if (!existsSync(entry)) {
   console.error("No server build; run `vite build` first.");
   process.exit(1);
 }
-const { default: handler } = await import(entry.href);
+// The start mode build's handler: a web Request in, a streamed Response out.
+const { handleRequest } = await import(entry.href);
 const origin = "http://localhost";
 
 let failed = false;
@@ -19,14 +20,14 @@ function check(name, ok) {
 }
 
 // 1. The page, rendered (and streamed) on the server.
-const page = await handler.fetch(new Request(`${origin}/`));
+const page = await handleRequest(new Request(`${origin}/`));
 const html = await page.text();
 check("the page renders", page.status === 200);
 check(
   "the server-only title",
   /<h1[^>]*class="bx-Title[^"]*"[^>]*>Server-rendered page<\/h1>/.test(html)
 );
-check("hydration keys, so the browser takes over this HTML", /data-hk="/.test(html));
+check("hydration keys, so the browser takes over this HTML", /\s_hk=/.test(html));
 check("the stylesheet in <head>", /<head>.*<link[^>]*rel="stylesheet"[^>]*>.*<\/head>/s.test(html));
 check("the color scheme script in <head>", /<head>.*bx-color-scheme.*<\/head>/s.test(html));
 check("an Input with its default value", /<input[^>]*value="Ada"/.test(html));
@@ -37,8 +38,10 @@ check("a Textarea's default text", /<textarea[^>]*>Hello<\/textarea>/.test(html)
 check("a Switch with its role", /role="switch"/.test(html));
 check(
   "Flex's responsive direction",
-  /<div[^>]*class="bx-Flex responsive-row[^>]*>/.exec(html)?.[0].includes('data-direction-md=""') ??
-    false
+  // An empty attribute, which Solid 2 writes bare.
+  /\sdata-direction-md(=""|[\s>])/.test(
+    /<div[^>]*class="bx-Flex responsive-row[^>]*>/.exec(html)?.[0] ?? ""
+  )
 );
 check('no field locked by readonly="false"', !/\sreadonly="false"/i.test(html));
 check("the default color scheme in a component", /Theme: (<!--[^>]*-->)?light/.test(html));
@@ -52,7 +55,7 @@ if (formAction) {
   form.set("name", "Grace");
   form.set("country", "jp");
   form.set("notifications", "on");
-  const posted = await handler.fetch(
+  const posted = await handleRequest(
     new Request(new URL(formAction, origin), {
       method: "POST",
       body: form,
@@ -68,7 +71,7 @@ if (formAction) {
     .getSetCookie()
     .map(header => header.split(";")[0])
     .join("; ");
-  const after = await handler.fetch(
+  const after = await handleRequest(
     new Request(new URL(location ?? "/", origin), { headers: { cookie } })
   );
   const result = await after.text();

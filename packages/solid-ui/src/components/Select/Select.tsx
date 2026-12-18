@@ -1,19 +1,18 @@
-import type { JSX } from "solid-js";
 import {
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
   For,
-  onCleanup,
   Show,
   untrack
 } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { CheckIcon, ChevronDownIcon, CloseIcon } from "../../icons";
 import { createSearchCall } from "../../utils/debounce";
 import { createControllableSignal, onFormReset } from "../../utils/form";
-import type { BaseProps } from "../../utils/style";
+import { ariaBoolean, type BaseProps } from "../../utils/style";
 import { ComboboxOptionContent, ComboboxState, minLengthHint } from "../Combobox/Combobox";
 import { describedBy, Field, type FieldOwnProps } from "../Field/Field";
 import { FloatingPanel } from "../FloatingPanel/FloatingPanel";
@@ -131,28 +130,36 @@ export function Select(props: SelectProps) {
       ? minLengthHint(props.onSearchChangeMinLength, props.searchMinLengthMessage)
       : undefined;
 
-  createEffect(() => {
-    const loadedOptions = props.options;
-    // Only picked values need a remembered label, so a long server search doesn't pile up options.
-    const picked = new Set(selectedValues());
-    setOptionCache(current => {
-      const merged = new Map(
-        current.filter(option => picked.has(option.value)).map(option => [option.value, option])
-      );
-      for (const option of loadedOptions) merged.set(option.value, option);
-      return [...merged.values()];
-    });
-  });
+  createEffect(
+    () => [props.options, selectedValues()] as const,
+    ([loadedOptions, values]) => {
+      // Only picked values need a remembered label, so a long server search doesn't pile up options.
+      const picked = new Set(values);
+      setOptionCache(current => {
+        const merged = new Map(
+          current.filter(option => picked.has(option.value)).map(option => [option.value, option])
+        );
+        for (const option of loadedOptions) merged.set(option.value, option);
+        return [...merged.values()];
+      });
+    }
+  );
 
-  createEffect(() => {
-    if (!props.loading) setHasLoadedOptions(true);
-  });
+  createEffect(
+    () => props.loading,
+    loading => {
+      if (!loading) setHasLoadedOptions(true);
+    }
+  );
 
-  createEffect(() => {
-    if (!disabled() && !isReadOnly()) return;
-    setOpen(false);
-    setSearch("");
-  });
+  createEffect(
+    () => disabled() || isReadOnly(),
+    inactive => {
+      if (!inactive) return;
+      setOpen(false);
+      setSearch("");
+    }
+  );
 
   const selectedOptions = createMemo(() => {
     const byValue = new Map(optionCache().map(option => [option.value, option]));
@@ -313,10 +320,10 @@ export function Select(props: SelectProps) {
     if (!rootRef?.contains(target) && !dropdownRef?.contains(target)) close();
   };
 
-  createEffect(() => {
-    if (!open()) return;
+  createEffect(open, isOpen => {
+    if (!isOpen) return;
     document.addEventListener("mousedown", closeOnOutsideClick);
-    onCleanup(() => document.removeEventListener("mousedown", closeOnOutsideClick));
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   });
 
   // A single select always submits one entry (empty when nothing is picked), like a native input.
@@ -349,14 +356,14 @@ export function Select(props: SelectProps) {
         aria-labelledby={props.label ? labelId() : undefined}
         aria-label={props.label ? undefined : props["aria-label"]}
         aria-describedby={describedBy(controlId(), props)}
-        aria-invalid={props.error ? true : undefined}
+        aria-invalid={ariaBoolean(props.error ? true : undefined)}
         aria-controls={listboxId()}
-        aria-expanded={open()}
+        aria-expanded={ariaBoolean(open())}
         aria-activedescendant={activeDescendant()}
         aria-haspopup="listbox"
-        aria-disabled={props.disabled}
-        aria-readonly={isReadOnly()}
-        aria-required={props.required}
+        aria-disabled={ariaBoolean(props.disabled)}
+        aria-readonly={ariaBoolean(isReadOnly())}
+        aria-required={ariaBoolean(props.required)}
         tabindex={props.disabled ? -1 : 0}
         onClick={() => (open() ? undefined : openDropdown())}
         onKeyDown={handleKeyDown}
@@ -465,7 +472,7 @@ export function Select(props: SelectProps) {
             role="listbox"
             aria-labelledby={props.label ? labelId() : undefined}
             aria-label={props.label ? undefined : props["aria-label"]}
-            aria-multiselectable={isMultiple()}
+            aria-multiselectable={ariaBoolean(isMultiple())}
           >
             <Show when={!props.loading && !hint()}>
               <For each={visibleOptions()}>
@@ -479,8 +486,8 @@ export function Select(props: SelectProps) {
                       data-selected={selected() ? "" : undefined}
                       data-disabled={option.disabled ? "" : undefined}
                       role="option"
-                      aria-selected={selected()}
-                      aria-disabled={option.disabled}
+                      aria-selected={ariaBoolean(selected())}
+                      aria-disabled={ariaBoolean(option.disabled)}
                       onMouseEnter={() => setActiveIndex(index())}
                       // Keeps focus in the field or the search while picking with the mouse.
                       onMouseDown={event => event.preventDefault()}

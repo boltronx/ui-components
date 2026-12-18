@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { createRoot, flush } from "solid-js";
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { colorScheme } from "../vite";
 
@@ -43,11 +45,13 @@ describe("useColorScheme", () => {
     const first = useColorScheme({ key: "test-scheme" });
     const second = useColorScheme({ key: "test-scheme" });
     first.setMode("dark");
+    flush();
     expect(html.getAttribute("data-theme")).toBe("dark");
     expect(localStorage.getItem("test-scheme")).toBe("dark");
     expect(second.mode()).toBe("dark");
     expect(second.scheme()).toBe("dark");
     first.setMode("system");
+    flush();
     expect(second.scheme()).toBe("light");
   });
 });
@@ -57,5 +61,25 @@ describe("Vite plugin", () => {
     const [tag] = colorScheme({ defaultMode: "dark" }).transformIndexHtml();
     expect(tag).toMatchObject({ tag: "script", injectTo: "head-prepend" });
     expect(tag?.children).toBe(colorSchemeScript({ defaultMode: "dark" }));
+  });
+});
+
+describe("useColorScheme in a component", () => {
+  it("starts from the saved mode, without writing while rendering", () => {
+    localStorage.setItem("component-scheme", "dark");
+    const errors: unknown[] = [];
+    const error = vi.spyOn(console, "error").mockImplementation((...args) => errors.push(args));
+    let scheme: (() => string) | undefined;
+    const dispose = createRoot(dispose => {
+      // A component body is an owned scope, where Solid 2 forbids writes.
+      ({ scheme } = useColorScheme({ key: "component-scheme" }));
+      return dispose;
+    });
+    error.mockRestore();
+    expect(errors).toEqual([]);
+    expect(scheme?.()).toBe("dark");
+    flush();
+    expect(html.getAttribute("data-theme")).toBe("dark");
+    dispose();
   });
 });

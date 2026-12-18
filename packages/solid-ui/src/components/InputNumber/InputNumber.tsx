@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
-import { createMemo, createSignal, splitProps } from "solid-js";
+import { createMemo, createSignal, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { createDebouncedCall } from "../../utils/debounce";
 import { createControllableSignal, onFormReset } from "../../utils/form";
@@ -12,11 +12,11 @@ export interface InputNumberProps extends Omit<
   InputProps,
   | "type"
   | "leftSection"
-  | "inputMode"
+  | "inputmode"
   | "value"
   | "defaultValue"
-  | "maxLength"
-  | "minLength"
+  | "maxlength"
+  | "minlength"
   | "onChange"
   | "onInput"
 > {
@@ -123,8 +123,8 @@ function isWithinSafePrecision(text: string, maxDecimals: number): boolean {
   return digits.length <= 15;
 }
 
-function resolveLimit(limit: string | number | undefined): number | undefined {
-  if (limit === undefined) return undefined;
+function resolveLimit(limit: string | number | false | undefined): number | undefined {
+  if (limit === undefined || limit === false) return undefined;
   const parsed = typeof limit === "number" ? limit : parseFloat(limit);
   return Number.isNaN(parsed) ? undefined : parsed;
 }
@@ -147,7 +147,8 @@ function currencySymbol(currency: string): string {
  * through a hidden input named `name`.
  */
 export function InputNumber(props: InputNumberProps) {
-  const [local, inputProps] = splitProps(props, [
+  const inputProps = omit(
+    props,
     "name",
     "decimals",
     "currency",
@@ -163,16 +164,16 @@ export function InputNumber(props: InputNumberProps) {
     "max",
     "ref",
     "inputClass"
-  ]);
+  );
 
   // What the event handlers read, as memos: a handler has no reactive owner, and reading a prop
   // written as a condition (`max={a() ? b : c}`) there would make Solid create a computation that
   // is never disposed.
   const decimalConfig = createMemo(() =>
-    resolveDecimals(local.decimals, local.currency ? { min: 2, max: 3 } : undefined)
+    resolveDecimals(props.decimals, props.currency ? { min: 2, max: 3 } : undefined)
   );
-  const limits = createMemo(() => ({ min: resolveLimit(local.min), max: resolveLimit(local.max) }));
-  const reportsInput = createMemo(() => local.onInput !== undefined);
+  const limits = createMemo(() => ({ min: resolveLimit(props.min), max: resolveLimit(props.max) }));
+  const reportsInput = createMemo(() => props.onInput !== undefined);
   const maxDecimals = () => decimalConfig().max;
   const clamp = (n: number | null) => {
     if (n === null) return null;
@@ -199,16 +200,16 @@ export function InputNumber(props: InputNumberProps) {
   };
 
   const state = createControllableSignal<number | null>({
-    value: () => (local.value === undefined ? undefined : clamp(local.value)),
-    defaultValue: () => clamp(local.defaultValue ?? null)
+    value: () => (props.value === undefined ? undefined : clamp(props.value)),
+    defaultValue: () => clamp(props.defaultValue ?? null)
   });
   const [focused, setFocused] = createSignal(false);
   const [rawText, setRawText] = createSignal("");
-  const isReadOnly = useReadOnly(() => local.readOnly === true);
+  const isReadOnly = useReadOnly(() => props.readOnly === true);
   let input: HTMLInputElement | undefined;
   const debouncedInput = createDebouncedCall<number | null>(
-    () => local.onInput,
-    () => local.onInputDebounceMs ?? 400
+    () => props.onInput,
+    () => props.onInputDebounceMs ?? 400
   );
   onFormReset(
     () => input,
@@ -238,7 +239,7 @@ export function InputNumber(props: InputNumberProps) {
       const element = event.currentTarget;
       queueMicrotask(() => element.select());
     }
-    const handler = local.onFocus;
+    const handler = props.onFocus;
     if (typeof handler === "function") handler(event);
     else handler?.[0](handler[1], event);
   };
@@ -249,9 +250,9 @@ export function InputNumber(props: InputNumberProps) {
       state.setValue(value);
       setFocused(false);
       debouncedInput.now(value);
-      local.onChange?.(value);
+      props.onChange?.(value);
     }
-    const handler = local.onBlur;
+    const handler = props.onBlur;
     if (typeof handler === "function") handler(event);
     else handler?.[0](handler[1], event);
   };
@@ -272,19 +273,19 @@ export function InputNumber(props: InputNumberProps) {
         {...inputProps}
         ref={element => {
           input = element;
-          local.ref?.(element);
+          props.ref?.(element);
         }}
-        inputClass={local.inputClass ? `bx-InputNumber ${local.inputClass}` : "bx-InputNumber"}
-        inputMode="decimal"
-        min={local.min}
-        max={local.max}
+        inputClass={props.inputClass ? `bx-InputNumber ${props.inputClass}` : "bx-InputNumber"}
+        inputmode="decimal"
+        min={props.min}
+        max={props.max}
         value={displayValue()}
         leftSection={
-          local.currency ? (
-            <span class="bx-InputNumber-currency">{currencySymbol(local.currency)}</span>
+          props.currency ? (
+            <span class="bx-InputNumber-currency">{currencySymbol(props.currency)}</span>
           ) : undefined
         }
-        placeholder={inputProps.placeholder ?? (local.currency ? "0.00" : undefined)}
+        placeholder={inputProps.placeholder ?? (props.currency ? "0.00" : undefined)}
         readOnly={isReadOnly()}
         onInput={handleInput}
         onFocus={handleFocus}
@@ -292,7 +293,7 @@ export function InputNumber(props: InputNumberProps) {
       />
       <input
         type="hidden"
-        name={local.name}
+        name={props.name}
         // This is the input that submits, so it joins a form named by `form` like the field does.
         form={inputProps.form}
         value={submittedValue()}

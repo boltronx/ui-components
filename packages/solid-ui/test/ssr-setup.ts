@@ -3,8 +3,9 @@
 // server build of solid-js. The hydration test (in jsdom) gets the HTML through inject().
 import { fileURLToPath } from "node:url";
 
+import solid from "@solidjs/vite-plugin";
+
 import { createServer } from "vite";
-import solid from "vite-plugin-solid";
 import type { TestProject } from "vitest/node";
 
 declare module "vitest" {
@@ -21,7 +22,7 @@ export default async function setup(project: TestProject) {
     appType: "custom",
     logLevel: "silent",
     server: { middlewareMode: true, hmr: false, watch: null },
-    plugins: [solid({ hot: false, ssr: true })]
+    plugins: [solid({ refresh: false, ssr: true })]
   });
   try {
     const { renderKitchenSink } = (await server.ssrLoadModule(

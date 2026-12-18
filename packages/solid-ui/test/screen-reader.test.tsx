@@ -1,6 +1,6 @@
 // What screen reader and keyboard users get beyond markup rules: focus that moves where it should,
 // and announcements for changes that happen away from focus.
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { screen, waitFor } from "@solidjs/testing-library";
 
 import { userEvent } from "@testing-library/user-event";
@@ -185,7 +185,7 @@ describe("announcements", () => {
   });
 
   it("Textarea says how many characters are left only near the limit", async () => {
-    renderInForm(() => <Textarea label="Bio" showCount maxLength={100} />);
+    renderInForm(() => <Textarea label="Bio" showCount maxlength={100} />);
     const bio = screen.getByLabelText("Bio");
     const announcement = bio.parentElement!.parentElement!.querySelector("[aria-live]")!;
     await userEvent.type(bio, "a".repeat(80));
@@ -268,6 +268,7 @@ describe("field errors", () => {
     expect(input).not.toHaveAttribute("aria-describedby");
 
     setError("Enter a valid email");
+    flush();
     expect(region).toHaveTextContent("Enter a valid email");
     expect(input).toHaveAccessibleDescription("Enter a valid email");
     expect(input).toHaveAttribute("aria-invalid", "true");

@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
 import { render, screen } from "@solidjs/testing-library";
+import type { JSX } from "@solidjs/web";
 
 import { describe, expect, it } from "vitest";
 

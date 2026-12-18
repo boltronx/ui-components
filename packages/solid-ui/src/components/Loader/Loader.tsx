@@ -1,4 +1,4 @@
-import { Index, Show } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { type BaseProps, cx, mergeStyle } from "../../utils/style";
 
@@ -24,7 +24,9 @@ export function Loader(props: LoaderProps) {
       aria-label={props.label ?? "Loading"}
     >
       <Show when={variant() !== "oval"} fallback={<span class="bx-Loader-oval" />}>
-        <Index each={[0, 1, 2]}>{() => <span class="bx-Loader-item" />}</Index>
+        <For keyed={false} each={[0, 1, 2]}>
+          {() => <span class="bx-Loader-item" />}
+        </For>
       </Show>
     </span>
   );

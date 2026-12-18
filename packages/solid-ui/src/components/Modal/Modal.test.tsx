@@ -78,9 +78,9 @@ describe("modal", () => {
       return <span>Theme: {useContext(Theme)}</span>;
     }
     render(() => (
-      <Theme.Provider value="dark">
+      <Theme value="dark">
         <ModalHost />
-      </Theme.Provider>
+      </Theme>
     ));
     const result = modal.open({
       content: ctx => (

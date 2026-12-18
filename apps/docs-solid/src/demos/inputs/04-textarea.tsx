@@ -13,7 +13,7 @@ export default function Demo() {
       autoSize
       maxRows={6}
       showCount
-      maxLength={280}
+      maxlength={280}
     />
   );
 }

@@ -2,7 +2,7 @@
 // the smallest input that breaks it. They cover the pure helpers behind InputNumber, DatePicker
 // and Avatar, whose edge cases (float noise, year 0, leap days, emoji) are easy to miss by hand.
 // The same file runs in react-ui and solid-ui, which share these helpers.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { getInitials } from "../src/components/Avatar/Avatar";

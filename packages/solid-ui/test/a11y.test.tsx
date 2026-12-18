@@ -1,7 +1,7 @@
 // Runs axe-core, the standard accessibility rule engine, over every component in its main states,
 // open dropdowns and dialogs included. jsdom has no layout, so color contrast is not checked here.
-import type { JSX } from "solid-js";
 import { cleanup, render, screen } from "@solidjs/testing-library";
+import type { JSX } from "@solidjs/web";
 
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
@@ -92,7 +92,7 @@ describe("accessibility (axe)", () => {
         <InputPassword label="Password" />
         <InputSearch label="Search" defaultValue="tea" />
         <InputNumber label="Amount" currency="USD" defaultValue={12} />
-        <Textarea label="Notes" showCount maxLength={20} defaultValue="Almost at the limit" />
+        <Textarea label="Notes" showCount maxlength={20} defaultValue="Almost at the limit" />
         <Input label="Disabled" disabled />
       </form>
     )));

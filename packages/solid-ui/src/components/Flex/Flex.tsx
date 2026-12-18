@@ -1,5 +1,5 @@
-import { type JSX, splitProps, type ValidComponent } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { omit } from "solid-js";
+import { dynamic, type JSX, type ValidComponent } from "@solidjs/web";
 
 import {
   type AlignItems,
@@ -54,7 +54,8 @@ export interface FlexProps
  * directions need no JavaScript, so a server render already has the right layout.
  */
 export function Flex(props: FlexProps) {
-  const [local, others] = splitProps(props, [
+  const others = omit(
+    props,
     "children",
     "component",
     "class",
@@ -67,9 +68,9 @@ export function Flex(props: FlexProps) {
     "rowGap",
     "columnGap",
     "inline"
-  ]);
+  );
   const directions = (): Exclude<ResponsiveDirection, FlexDirection> =>
-    typeof local.direction === "object" ? local.direction : { base: local.direction };
+    typeof props.direction === "object" ? props.direction : { base: props.direction };
   // Each breakpoint's direction goes in a variable the stylesheet's media queries read, so the
   // layout changes with the screen without JavaScript.
   const breakpointVars = () =>
@@ -84,26 +85,28 @@ export function Flex(props: FlexProps) {
       ])
     );
 
+  // Made once: a stable component that swaps the element when the prop changes.
+  const Root = dynamic(() => props.component ?? "div");
+
   return (
-    <Dynamic
+    <Root
       {...others}
       {...breakpointFlags()}
-      component={local.component ?? "div"}
-      class={cx("bx-Flex", local.class)}
-      data-inline={local.inline ? "" : undefined}
-      style={mergeStyle(local.style, {
+      class={cx("bx-Flex", props.class)}
+      data-inline={props.inline ? "" : undefined}
+      style={mergeStyle(props.style, {
         // Always set: custom properties inherit, so an unset one would take a parent Flex's.
         "--bx-flex-direction": directions().base ?? "row",
         ...breakpointVars(),
-        "flex-wrap": local.wrap,
-        "justify-content": local.justify,
-        "align-items": local.align,
-        gap: resolveSize(local.gap),
-        "row-gap": resolveSize(local.rowGap),
-        "column-gap": resolveSize(local.columnGap)
+        "flex-wrap": props.wrap,
+        "justify-content": props.justify,
+        "align-items": props.align,
+        gap: resolveSize(props.gap),
+        "row-gap": resolveSize(props.rowGap),
+        "column-gap": resolveSize(props.columnGap)
       })}
     >
-      {local.children}
-    </Dynamic>
+      {props.children}
+    </Root>
   );
 }

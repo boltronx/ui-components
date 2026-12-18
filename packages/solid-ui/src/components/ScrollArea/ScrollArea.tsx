@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
-import { createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { type BaseProps, cx, mergeStyle, type StyleProp } from "../../utils/style";
 
@@ -84,7 +84,9 @@ export function ScrollArea(props: ScrollAreaProps) {
   // written as a condition doesn't make Solid create a computation that is never disposed.
   const scrollbars = createMemo(() => props.scrollbars ?? "xy");
 
-  const updateThumbs = () => {
+  // Called from listeners, an observer and an effect, so its reads are untracked.
+  const updateThumbs = () => untrack(updateThumbsNow);
+  const updateThumbsNow = () => {
     if (!viewport) return;
     const { scrollTop, scrollLeft, scrollHeight, scrollWidth, clientHeight, clientWidth } =
       viewport;
@@ -129,7 +131,7 @@ export function ScrollArea(props: ScrollAreaProps) {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     const mobilePointerQuery = window.matchMedia("(pointer: coarse), (hover: none)");
     const updatePointer = () => setIsMobilePointer(mobilePointerQuery.matches);
     updatePointer();
@@ -144,19 +146,21 @@ export function ScrollArea(props: ScrollAreaProps) {
     ro.observe(vp);
     updateThumbs();
 
-    onCleanup(() => {
+    return () => {
       vp.removeEventListener("scroll", updateThumbs);
       mobilePointerQuery.removeEventListener("change", updatePointer);
       ro.disconnect();
       clearTimeout(scrollTimer);
       clearTimeout(hoverTimer);
-    });
+    };
   });
 
-  createEffect(() => {
-    void props.offsetScrollbars;
-    if (viewport) updateThumbs();
-  });
+  createEffect(
+    () => props.offsetScrollbars,
+    () => {
+      if (viewport) updateThumbs();
+    }
+  );
 
   // Ends a thumb drag still in progress, so unmounting mid-drag leaves no document listeners.
   let endDrag: (() => void) | undefined;

@@ -1,6 +1,7 @@
+import solid from "@solidjs/vite-plugin";
+
 import { colorScheme } from "@boltronx/solid-ui/vite";
 import { defineConfig, normalizePath, type Plugin } from "vite";
-import solid from "vite-plugin-solid";
 
 /**
  * Reloads the page when the library's JS is rebuilt (`pnpm dev:solid` watches it), instead of

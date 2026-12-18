@@ -1,6 +1,6 @@
 // The icons the components draw by default, on a 24px grid with a 2px round stroke. They are
 // internal: apps bring their own icon set, and each component takes a prop to swap these out.
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 interface IconProps {
   class?: string;

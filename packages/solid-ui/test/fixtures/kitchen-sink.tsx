@@ -94,7 +94,7 @@ export function KitchenSink(props: { schemeKey?: string }) {
         <InputPassword label="Password" />
         <InputSearch label="Search" defaultValue="tea" />
         <InputNumber label="Amount" name="amount" currency="USD" defaultValue={1234.5} />
-        <Textarea label="Notes" showCount maxLength={20} defaultValue="Hi" autoSize />
+        <Textarea label="Notes" showCount maxlength={20} defaultValue="Hi" autoSize />
         <Checkbox label="Remember me" defaultChecked />
         <Switch
           label="Notifications"

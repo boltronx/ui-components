@@ -34,12 +34,11 @@ export function Forms() {
       <Section title="Submitting">
         <Text>
           Give the submit button <Code>loading</Code> while the form sends, e.g. from your own
-          signal in <Code>onSubmit</Code>, as the demo below does, or from{" "}
-          <Code>useSubmission(action).pending</Code> in a Solid Router or SolidStart form action.
-          While it loads, the form cannot be sent again: clicks, Enter and Space on the button do
-          nothing, and neither does Enter in a field: not in a lone field, which Enter would
-          otherwise submit on its own, nor in a <Code>Textarea</Code> with{" "}
-          <Code>submitOnEnter</Code>.
+          signal in <Code>onSubmit</Code>, as the demo below does, or from an optimistic signal that
+          a Solid Router <Code>formAction</Code> sets in its <Code>onSubmit</Code>. While it loads,
+          the form cannot be sent again: clicks, Enter and Space on the button do nothing, and
+          neither does Enter in a field: not in a lone field, which Enter would otherwise submit on
+          its own, nor in a <Code>Textarea</Code> with <Code>submitOnEnter</Code>.
         </Text>
         <Text>
           The button stays enabled, only marked <Code>aria-disabled</Code> and{" "}

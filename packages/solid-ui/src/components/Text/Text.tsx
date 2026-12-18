@@ -1,5 +1,5 @@
-import { type JSX, splitProps, type ValidComponent } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { omit } from "solid-js";
+import { dynamic, type JSX, type ValidComponent } from "@solidjs/web";
 
 import { type BaseProps, cx, mergeStyle, type Size } from "../../utils/style";
 
@@ -34,7 +34,8 @@ export interface TextProps
 }
 
 export function Text(props: TextProps) {
-  const [local, others] = splitProps(props, [
+  const others = omit(
+    props,
     "children",
     "component",
     "class",
@@ -44,22 +45,24 @@ export function Text(props: TextProps) {
     "fw",
     "align",
     "truncate"
-  ]);
+  );
+
+  // Made once: a stable component that swaps the element when the prop changes.
+  const Root = dynamic(() => props.component ?? "p");
 
   return (
-    <Dynamic
+    <Root
       {...others}
-      component={local.component ?? "p"}
-      class={cx("bx-Text", local.class)}
-      data-size={local.size}
-      data-truncate={local.truncate ? "" : undefined}
-      style={mergeStyle(local.style, {
-        color: resolveTextColor(local.c),
-        "font-weight": local.fw === undefined ? undefined : String(local.fw),
-        "text-align": local.align
+      class={cx("bx-Text", props.class)}
+      data-size={props.size}
+      data-truncate={props.truncate ? "" : undefined}
+      style={mergeStyle(props.style, {
+        color: resolveTextColor(props.c),
+        "font-weight": props.fw === undefined ? undefined : String(props.fw),
+        "text-align": props.align
       })}
     >
-      {local.children}
-    </Dynamic>
+      {props.children}
+    </Root>
   );
 }

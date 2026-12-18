@@ -130,7 +130,7 @@ export function Theming() {
                   {option => (
                     <Button
                       variant={mode() === option ? "primary" : "default"}
-                      aria-pressed={mode() === option}
+                      aria-pressed={mode() === option ? "true" : "false"}
                       onClick={() => setMode(option)}
                     >
                       {option[0]!.toUpperCase() + option.slice(1)}
@@ -146,7 +146,7 @@ export function Theming() {
                   {preset => (
                     <Button
                       variant={primary() === preset.name ? "light" : "subtle"}
-                      aria-pressed={primary() === preset.name}
+                      aria-pressed={primary() === preset.name ? "true" : "false"}
                       leftSection={
                         <span
                           style={{
@@ -172,7 +172,7 @@ export function Theming() {
                   {option => (
                     <Button
                       variant={radius() === option.name ? "light" : "subtle"}
-                      aria-pressed={radius() === option.name}
+                      aria-pressed={radius() === option.name ? "true" : "false"}
                       onClick={() => applyRadius(option)}
                     >
                       {option.name}

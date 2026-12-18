@@ -10,7 +10,7 @@ larger than a small fix, please open an issue first so we can agree on the appro
 
 ## Setup
 
-You need Node.js 24.22.2 (see `.nvmrc`) and pnpm 12 (pinned via `devEngines.packageManager` in
+You need Node.js 24.24.0 (see `.nvmrc`) and pnpm 12 (pinned via `devEngines.packageManager` in
 `package.json`; pnpm switches to it automatically).
 
 ```sh
@@ -18,7 +18,7 @@ pnpm install
 pnpm dev:react  # builds react-ui in watch mode and serves its docs at http://localhost:5173
 pnpm dev:solid  # the same for solid-ui
 pnpm dev:next   # react-ui with the Next.js fixture (SSR and Server Components) at http://localhost:3000
-pnpm dev:start  # solid-ui with the SolidStart fixture (SSR and server actions) at http://localhost:3000
+pnpm dev:start  # solid-ui with the start mode fixture (SSR and server actions) at http://localhost:3000
 ```
 
 Add `--open` to any of them to open the browser, e.g. `pnpm dev:solid --open`.
@@ -44,7 +44,7 @@ apps/docs-solid/              the Solid documentation site, served at /solid/
   src/demos/<section>/        in both: each demo is a file; the docs show its source next to it
 apps/landing/                 the site's root page (GitHub Pages)
 apps/next-fixture/            a Next.js App Router app built and checked by `pnpm test:fixtures`
-apps/start-fixture/           a SolidStart app built and checked by `pnpm test:fixtures`
+apps/start-fixture/           a Solid start mode app built and checked by `pnpm test:fixtures`
 ```
 
 Both packages have the same components and share their CSS, so a change to one usually belongs in

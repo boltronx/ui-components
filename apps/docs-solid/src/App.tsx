@@ -1,5 +1,6 @@
-import { createEffect, createSignal, For, type JSX, on } from "solid-js";
-import { A, HashRouter, Route, type RouteSectionProps, useLocation } from "@solidjs/router";
+import { createEffect, createSignal, For } from "solid-js";
+import { createRouter, hashHistory, useHref, useLocation } from "@solidjs/router";
+import { type JSX } from "@solidjs/web";
 
 import {
   type ColorSchemeMode,
@@ -79,10 +80,10 @@ function GitHubIcon() {
 
 function Navigation(props: { onNavigate: () => void }) {
   const location = useLocation();
+  // Router links are plain anchors; in hash mode useHref writes them as "#/path".
   const link = (href: string, label: string) => (
     <Navlink
-      component={A}
-      href={href}
+      href={useHref(() => href)()}
       label={label}
       active={location.pathname === href}
       onClick={() => props.onNavigate()}
@@ -107,17 +108,17 @@ function Navigation(props: { onNavigate: () => void }) {
   );
 }
 
-function Shell(props: RouteSectionProps) {
+function Shell(props: { children?: JSX.Element }) {
   const [navOpen, setNavOpen] = createSignal(false);
   const location = useLocation();
 
   // A new page starts at the top, like a regular page load.
   createEffect(
-    on(
-      () => location.pathname,
-      () => window.scrollTo(0, 0),
-      { defer: true }
-    )
+    () => location.pathname,
+    (_pathname, previous) => {
+      // Not on the first load, which the browser places itself.
+      if (previous !== undefined) window.scrollTo(0, 0);
+    }
   );
 
   return (
@@ -126,16 +127,16 @@ function Shell(props: RouteSectionProps) {
         <IconButton
           class="docs-burger"
           aria-label={navOpen() ? "Close navigation" : "Open navigation"}
-          aria-expanded={navOpen()}
+          aria-expanded={navOpen() ? "true" : "false"}
           aria-controls="docs-sidebar"
           onClick={() => setNavOpen(open => !open)}
         >
           {navOpen() ? <IconX /> : <IconMenu2 />}
         </IconButton>
-        <A href="/" class="docs-brand">
+        <a href={paths()} class="docs-brand">
           <span class="docs-logo" aria-hidden="true" />
           Solid UI
-        </A>
+        </a>
         <span class="docs-spacer" />
         <ColorSchemeMenu />
         <a class="bx-IconButton" href={REPO_URL} aria-label="GitHub repository">
@@ -159,14 +160,24 @@ function Shell(props: RouteSectionProps) {
   );
 }
 
+// Hash history, as GitHub Pages serves only the files it has: every page is index.html.
+const Router = createRouter({
+  routes: [
+    { path: "/", component: GettingStarted },
+    { path: "/forms", component: Forms },
+    { path: "/theming", component: Theming },
+    { path: "/components/:slug", component: ComponentPage },
+    { path: "*404", component: NotFound }
+  ],
+  history: hashHistory(),
+  // The router's own link state reads only an href's path, which for "#/forms" is "/": every
+  // link would be marked current on the home page. The browser follows hash links by itself and
+  // hash history listens for the change, so the links are left to the browser and Navlink marks
+  // the current page.
+  explicitLinks: true
+});
+const { paths } = Router;
+
 export function App() {
-  return (
-    <HashRouter root={Shell}>
-      <Route path="/" component={GettingStarted} />
-      <Route path="/forms" component={Forms} />
-      <Route path="/theming" component={Theming} />
-      <Route path="/components/:slug" component={ComponentPage} />
-      <Route path="*" component={NotFound} />
-    </HashRouter>
-  );
+  return <Router>{props => <Shell>{props.children}</Shell>}</Router>;
 }
