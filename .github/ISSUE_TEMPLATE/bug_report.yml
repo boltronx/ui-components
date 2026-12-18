@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: "Package and framework versions: @boltronx/react-ui with react (and Next.js), or @boltronx/solid-ui with solid-js (and SolidStart)"
+      description: "Package and framework versions: @boltronx/react-ui with react (and Next.js), or @boltronx/solid-ui with solid-js (and @solidjs/vite-plugin or your SSR setup)"
       placeholder: "@boltronx/react-ui 0.2.0, react 19.3.1, next 16.4.3"
     validations:
       required: true

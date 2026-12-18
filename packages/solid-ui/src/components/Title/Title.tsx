@@ -1,5 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { omit } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
 
 import { type BaseProps, cx, mergeStyle } from "../../utils/style";
 import { resolveTextColor, type TextColor } from "../Text/Text";
@@ -19,29 +19,23 @@ export interface TitleProps
 }
 
 export function Title(props: TitleProps) {
-  const [local, others] = splitProps(props, [
-    "children",
-    "class",
-    "style",
-    "order",
-    "size",
-    "c",
-    "align"
-  ]);
-  const order = () => local.order ?? 1;
+  const others = omit(props, "children", "class", "style", "order", "size", "c", "align");
+  const order = () => props.order ?? 1;
+
+  // Made once: a stable component that swaps the element when the prop changes.
+  const Heading = dynamic(() => `h${order()}`);
 
   return (
-    <Dynamic
+    <Heading
       {...others}
-      component={`h${order()}`}
-      class={cx("bx-Title", local.class)}
-      data-order={local.size ?? order()}
-      style={mergeStyle(local.style, {
-        color: resolveTextColor(local.c),
-        "text-align": local.align
+      class={cx("bx-Title", props.class)}
+      data-order={props.size ?? order()}
+      style={mergeStyle(props.style, {
+        color: resolveTextColor(props.c),
+        "text-align": props.align
       })}
     >
-      {local.children}
-    </Dynamic>
+      {props.children}
+    </Heading>
   );
 }

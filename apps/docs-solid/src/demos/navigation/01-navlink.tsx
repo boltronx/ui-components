@@ -3,7 +3,8 @@ export const meta = {
   description: "Pass component={A} to use your router's links. Children make a collapsible group."
 };
 
-import { createSignal, type JSX } from "solid-js";
+import { createSignal } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { Navlink, Stack } from "@boltronx/solid-ui";
 import { IconChartBar, IconFolder, IconHome, IconSettings } from "@tabler/icons-solidjs";

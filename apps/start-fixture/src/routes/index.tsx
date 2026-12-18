@@ -1,5 +1,5 @@
-import { For, Show } from "solid-js";
-import { action, useSubmission } from "@solidjs/router";
+import { createOptimistic, For, Show } from "solid-js";
+import { formAction, useSubmissions } from "@solidjs/router";
 
 import {
   Avatar,
@@ -28,13 +28,18 @@ import {
 } from "@boltronx/solid-ui";
 
 // A server action: the form posts FormData to the server, with or without JavaScript.
-const save = action(async (formData: FormData) => {
+const save = formAction(async (formData: FormData) => {
   "use server";
   return [...formData.entries()].map(([key, value]) => `${key} = ${String(value)}`);
 }, "save");
 
 export default function Home() {
-  const submission = useSubmission(save);
+  // Settled submissions; the latest one's result is what the page shows.
+  const submissions = useSubmissions(save);
+  const result = () => submissions.at(-1)?.result;
+  // In flight from submit until the result is on screen, when the optimistic value reverts.
+  const [saving, setSaving] = createOptimistic(false);
+  save.onSubmit(() => setSaving(true));
   const { scheme, setMode } = useColorScheme();
 
   return (
@@ -47,8 +52,8 @@ export default function Home() {
           </Button>
         </Group>
         <Text c="dimmed">
-          Rendered by SolidStart on the server, then hydrated. The form posts to a server action and
-          works with JavaScript off.
+          Rendered on the server by Solid's start mode, then hydrated. The form posts to a server
+          action and works with JavaScript off.
         </Text>
 
         <Flex
@@ -97,18 +102,18 @@ export default function Home() {
               />
               <DatePicker label="Start" name="start" defaultValue="2026-10-05" clearable />
             </SimpleGrid>
-            <Textarea label="Notes" name="notes" defaultValue="Hello" showCount maxLength={200} />
+            <Textarea label="Notes" name="notes" defaultValue="Hello" showCount maxlength={200} />
             <Checkbox label="Subscribe" name="subscribe" defaultChecked />
             <Switch label="Notifications" name="notifications" onLabel="ON" offLabel="OFF" />
             <Group justify="flex-end">
-              <Button type="submit" variant="primary" loading={submission.pending}>
+              <Button type="submit" variant="primary" loading={saving()}>
                 Save
               </Button>
             </Group>
           </Stack>
         </form>
 
-        <Show when={submission.result}>
+        <Show when={result()}>
           {lines => (
             <Card>
               <Text fw={600}>The server action received</Text>

@@ -1,9 +1,8 @@
 // Hydration: the browser takes over HTML rendered on the server (by test/ssr-setup.tsx). Solid
 // matches each element by its hydration key, so any difference between the server render and the
 // first client render throws or warns.
-import { sharedConfig } from "solid-js";
-import { hydrate } from "solid-js/web";
-import { screen } from "@solidjs/testing-library";
+import { screen, waitFor } from "@solidjs/testing-library";
+import { hydrate } from "@solidjs/web";
 
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, inject, it, vi } from "vitest";
@@ -21,12 +20,11 @@ afterEach(() => {
 
 /**
  * Puts the server HTML on the page, as a fresh page load would. The first event after a hydration
- * marks it done (`_$HY.done`, `sharedConfig.done`), and from then on hydrate() only renders anew,
+ * marks it done (`_$HY.done`), and from then on hydrate() only renders anew,
  * replacing the server's elements; so each test starts a page of its own.
  */
 function serverPage() {
   delete (globalThis as { _$HY?: unknown })._$HY;
-  sharedConfig.done = false;
   new Function(inject("hydrationScript"))();
   const container = document.createElement("div");
   container.innerHTML = inject("kitchenSinkHtml");
@@ -92,7 +90,8 @@ describe("hydration", () => {
     // per-scheme element below would not be the one the server sent.
     const { container, errors } = hydrateKitchenSink("hydration-scheme");
     expect(errors).toEqual([]);
-    expect(screen.getByText(/Theme:/)).toHaveTextContent("Theme: dark");
+    // Solid 2 commits the switch with its other writes, just after hydration.
+    await waitFor(() => expect(screen.getByText(/Theme:/)).toHaveTextContent("Theme: dark"));
     expect(container.querySelector('[data-scheme="dark"]')).not.toBeNull();
     expect(container.querySelector('[data-scheme="light"]')).toBeNull();
   });

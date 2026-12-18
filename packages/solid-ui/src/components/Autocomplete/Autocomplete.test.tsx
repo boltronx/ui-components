@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { screen } from "@solidjs/testing-library";
 
 import { userEvent } from "@testing-library/user-event";
@@ -108,11 +108,13 @@ describe("Autocomplete", () => {
     const status = document.querySelector('.bx-visually-hidden[role="status"]')!;
     expect(status).toHaveTextContent("");
     setLoading(true);
+    flush();
     expect(screen.getByRole("option", { name: "Cebu" })).toBeInTheDocument();
     expect(screen.queryByText("Loading...")).toBeNull();
     expect(screen.getByText("Loading suggestions…")).toBe(status);
     expect(document.querySelector(".bx-Autocomplete-indicator .bx-Loader")).not.toBeNull();
     setLoading(false);
+    flush();
     expect(status).toHaveTextContent("");
   });
 });

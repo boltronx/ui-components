@@ -1,14 +1,15 @@
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     projects: [
       {
-        // Hot reloading only matters in a dev server, and breaks module loading under vitest.
+        // Hot refresh only matters in a dev server, and breaks module loading under vitest.
         // Hydratable, like the browser build of an SSR app, so test/hydration.test.tsx can take
         // over server-rendered HTML; plain render() works the same.
-        plugins: [solid({ hot: false, solid: { hydratable: true } })],
+        plugins: [solid({ refresh: false, solid: { hydratable: true } })],
         test: {
           name: "dom",
           environment: "jsdom",
@@ -23,7 +24,7 @@ export default defineConfig({
       },
       {
         // Compiled with Solid's SSR compiler and run in Node, as a server renders a page.
-        plugins: [solid({ hot: false, ssr: true })],
+        plugins: [solid({ refresh: false, ssr: true })],
         test: {
           name: "ssr",
           environment: "node",

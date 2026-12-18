@@ -8,24 +8,24 @@ const flex = () => screen.getByTestId("flex");
 describe("Flex", () => {
   it("lays out a row by default, with its spacing and alignment inline", () => {
     render(
-      <Flex
-        data-testid="flex"
-        gap="md"
-        rowGap={4}
-        justify="space-between"
-        align="center"
-        wrap="wrap"
-      >
+      <Flex data-testid="flex" gap="md" justify="space-between" align="center" wrap="wrap">
         <span>a</span>
       </Flex>
     );
     expect(flex()).toHaveClass("bx-Flex");
     expect(flex().style.getPropertyValue("--bx-flex-direction")).toBe("row");
     expect(flex().style.gap).toBe("var(--bx-spacing-md)");
-    expect(flex().style.rowGap).toBe("4px");
     expect(flex().style.justifyContent).toBe("space-between");
     expect(flex().style.alignItems).toBe("center");
     expect(flex().style.flexWrap).toBe("wrap");
+  });
+
+  // Plain lengths: a gap written with var() reads back as "" once a longhand overrides part of it,
+  // in browsers as in jsdom, though it still applies.
+  it("lets rowGap and columnGap override the gap", () => {
+    render(<Flex data-testid="flex" gap={8} rowGap={4} columnGap="1rem" />);
+    expect(flex().style.rowGap).toBe("4px");
+    expect(flex().style.columnGap).toBe("1rem");
   });
 
   it("takes a fixed direction", () => {

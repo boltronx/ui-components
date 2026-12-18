@@ -4,16 +4,15 @@ import {
   createSignal,
   createUniqueId,
   For,
-  type JSX,
   Match,
-  onCleanup,
-  splitProps,
+  omit,
   Switch
 } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "../../icons";
 import { createControllableSignal, onFormReset } from "../../utils/form";
-import { type BaseProps, cx } from "../../utils/style";
+import { ariaBoolean, type BaseProps, cx } from "../../utils/style";
 import type { FieldOwnProps } from "../Field/Field";
 import { FloatingPanel } from "../FloatingPanel/FloatingPanel";
 import { Input } from "../Input/Input";
@@ -91,7 +90,7 @@ export interface DatePickerProps extends FieldOwnProps, BaseProps {
  * submits YYYY-MM-DD through a hidden input. The field can't be typed in.
  */
 export function DatePicker(props: DatePickerProps) {
-  const [local, field] = splitProps(props, ["class", "style"]);
+  const field = omit(props, "class", "style");
   const isReadOnly = useReadOnly(() => props.readOnly === true);
   const dialogId = `bx-datepicker-${createUniqueId()}`;
   const date = createControllableSignal<string>({
@@ -144,8 +143,8 @@ export function DatePicker(props: DatePickerProps) {
     max: props.max,
     excludeDate: props.excludeDate
   }));
-  createEffect(() => {
-    if (inactive()) setOpen(false);
+  createEffect(inactive, isInactive => {
+    if (isInactive) setOpen(false);
   });
 
   const outOfRange = (iso: string) => {
@@ -162,14 +161,16 @@ export function DatePicker(props: DatePickerProps) {
 
   // The visible input stays editable (typing is blocked instead), because read-only inputs skip
   // validation: this way `required` and these messages still stop a form from submitting.
-  createEffect(() => {
-    const iso = value();
-    let message = "";
-    if (iso && props.min && iso < props.min) message = `Pick ${format(props.min)} or later.`;
-    else if (iso && props.max && iso > props.max) message = `Pick ${format(props.max)} or earlier.`;
-    else if (iso && props.excludeDate?.(iso)) message = "This date can't be picked.";
-    inputRef?.setCustomValidity(message);
-  });
+  createEffect(
+    () => {
+      const iso = value();
+      if (iso && props.min && iso < props.min) return `Pick ${format(props.min)} or later.`;
+      if (iso && props.max && iso > props.max) return `Pick ${format(props.max)} or earlier.`;
+      if (iso && props.excludeDate?.(iso)) return "This date can't be picked.";
+      return "";
+    },
+    message => inputRef?.setCustomValidity(message)
+  );
 
   const commit = (iso: string) => {
     if (iso === value()) return;
@@ -259,10 +260,10 @@ export function DatePicker(props: DatePickerProps) {
     setOpen(false);
   };
 
-  createEffect(() => {
-    if (!open()) return;
+  createEffect(open, isOpen => {
+    if (!isOpen) return;
     document.addEventListener("mousedown", closeOnOutsideClick);
-    onCleanup(() => document.removeEventListener("mousedown", closeOnOutsideClick));
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   });
 
   // Typing, pasting and dropping text are all blocked; the date only comes from the calendar.
@@ -310,8 +311,8 @@ export function DatePicker(props: DatePickerProps) {
   return (
     <div
       ref={element => (fieldRef = element)}
-      class={cx("bx-DatePicker", local.class)}
-      style={local.style}
+      class={cx("bx-DatePicker", props.class)}
+      style={props.style}
       data-inactive={inactive() ? "" : undefined}
       onClick={event => {
         // A click on the label is followed by the click it forwards to the input; toggling on
@@ -332,12 +333,12 @@ export function DatePicker(props: DatePickerProps) {
         required={field.required}
         disabled={field.disabled}
         readOnly={field.readOnly}
-        inputMode="none"
+        inputmode="none"
         autocomplete="off"
         // A combobox that pops up a dialog: the ARIA pattern for a date field with a calendar.
         role="combobox"
         aria-haspopup="dialog"
-        aria-expanded={open()}
+        aria-expanded={ariaBoolean(open())}
         aria-controls={open() ? dialogId : undefined}
         inputClass="bx-DatePicker-input"
         ref={setInputRef}
@@ -429,7 +430,7 @@ export function DatePicker(props: DatePickerProps) {
                       class="bx-DatePicker-cell"
                       tabindex={-1}
                       aria-label={format(day, formats().full)}
-                      aria-pressed={day === value()}
+                      aria-pressed={ariaBoolean(day === value())}
                       data-active={day === active() ? "" : undefined}
                       data-outside={day.slice(0, 7) !== activeMonth() ? "" : undefined}
                       data-today={day === today() ? "" : undefined}
@@ -451,7 +452,7 @@ export function DatePicker(props: DatePickerProps) {
                       class="bx-DatePicker-cell"
                       tabindex={-1}
                       aria-label={format(month, formats().monthYear)}
-                      aria-pressed={month.slice(0, 7) === value().slice(0, 7)}
+                      aria-pressed={ariaBoolean(month.slice(0, 7) === value().slice(0, 7))}
                       data-active={month.slice(0, 7) === activeMonth() ? "" : undefined}
                       disabled={monthOutOfRange(month)}
                       onClick={() => drillDown(month)}
@@ -470,7 +471,9 @@ export function DatePicker(props: DatePickerProps) {
                       type="button"
                       class="bx-DatePicker-cell"
                       tabindex={-1}
-                      aria-pressed={String(year).padStart(4, "0") === value().slice(0, 4)}
+                      aria-pressed={ariaBoolean(
+                        String(year).padStart(4, "0") === value().slice(0, 4)
+                      )}
                       data-active={year === activeYear() ? "" : undefined}
                       disabled={yearOutOfRange(year)}
                       onClick={() =>

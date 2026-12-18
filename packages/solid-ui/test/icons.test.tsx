@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 // Every icon a component draws can be swapped through a prop, so apps can match their own icon set.
 import { screen } from "@solidjs/testing-library";
 
@@ -130,6 +131,7 @@ describe("icon overrides", () => {
     try {
       message.success("Saved", { icon: <Custom name="saved" />, seconds: 2 });
       message.info("Heads up", 2);
+      flush();
       expect(screen.getByText("Saved").closest(".bx-Message-item")).toContainElement(
         screen.getByTestId("saved")
       );
@@ -138,6 +140,7 @@ describe("icon overrides", () => {
       ).toBeInTheDocument();
 
       vi.advanceTimersByTime(2000 + 320);
+      flush();
       expect(screen.queryByText("Saved", { selector: ".bx-Message-text" })).toBeNull();
       expect(screen.queryByText("Heads up", { selector: ".bx-Message-text" })).toBeNull();
     } finally {

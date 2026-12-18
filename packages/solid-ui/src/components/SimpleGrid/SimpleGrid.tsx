@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { type BaseProps, cx, mergeStyle, resolveSize, type SizeProp } from "../../utils/style";
 

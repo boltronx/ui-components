@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { dynamic } from "@solidjs/web";
 
 import { Button, Card, Code, Group, Stack, Text, Title } from "@boltronx/solid-ui";
 import { IconCheck } from "@tabler/icons-solidjs";
@@ -9,6 +9,7 @@ import type { Demo as DemoData } from "./registry";
 export function Demo(props: { demo: DemoData }) {
   const [showCode, setShowCode] = createSignal(false);
   const [copyState, setCopyState] = createSignal<"idle" | "copied" | "failed">("idle");
+  const Preview = dynamic(() => props.demo.component);
 
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(resetTimer));
@@ -39,7 +40,7 @@ export function Demo(props: { demo: DemoData }) {
       </Stack>
       <Card padding={0} class="docs-demo-card">
         <div class="docs-demo-preview">
-          <Dynamic component={props.demo.component} />
+          <Preview />
         </div>
         <Group justify="flex-end" gap="xs" class="docs-demo-toolbar">
           <Show when={showCode()}>
@@ -53,7 +54,7 @@ export function Demo(props: { demo: DemoData }) {
           </Show>
           <Button
             variant="subtle"
-            aria-expanded={showCode()}
+            aria-expanded={showCode() ? "true" : "false"}
             onClick={() => setShowCode(value => !value)}
           >
             {showCode() ? "Hide code" : "Show code"}

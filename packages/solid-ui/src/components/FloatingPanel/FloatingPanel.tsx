@@ -1,16 +1,15 @@
-import type { Accessor, JSX } from "solid-js";
+import type { Accessor } from "solid-js";
 import {
-  children,
   createEffect,
   createMemo,
   createSignal,
   getOwner,
   onCleanup,
   runWithOwner,
-  Show,
-  untrack
+  Show
 } from "solid-js";
-import { Portal } from "solid-js/web";
+import type { JSX } from "@solidjs/web";
+import { Portal } from "@solidjs/web";
 
 import { cx } from "../../utils/style";
 
@@ -132,11 +131,13 @@ export function FloatingPanel(props: FloatingPanelProps) {
   let rafId: number | undefined;
   // Built on first open, not up front: made up front, the closed panel's content would be built
   // while hydrating, with no server HTML to match it. Owned by the panel rather than the Show, so
-  // it outlives a close and reopening keeps its state (a calendar's month, a list's scroll).
+  // it outlives a close and reopening keeps its state (a calendar's month, a list's scroll). A memo
+  // rather than `children()`, which Solid 2 makes lazy: unobserved while closed, it would be
+  // disposed and the content built again on reopening.
   const owner = getOwner();
   let resolvedChildren: Accessor<JSX.Element> | undefined;
   const content = () =>
-    (resolvedChildren ??= runWithOwner(owner, () => children(() => props.children))!)();
+    (resolvedChildren ??= runWithOwner(owner, () => createMemo(() => props.children))!)();
   const [mounted, setMounted] = createSignal(false);
   const [positioned, setPositioned] = createSignal(false);
   const [coords, setCoords] = createSignal<Coordinates>({
@@ -225,65 +226,73 @@ export function FloatingPanel(props: FloatingPanelProps) {
   // Mounts on open; on close, unmounts after the exit transition. `positioned` is cleared once the
   // panel is gone, not when it opens: reopened during its exit transition, the panel stays placed,
   // so the transition just turns back instead of the panel vanishing for a frame.
-  createEffect(() => {
-    if (props.open) {
-      if (closeTimer !== undefined) window.clearTimeout(closeTimer);
-      closeTimer = undefined;
-      setMounted(true);
-      queueMicrotask(schedulePositionUpdate);
-      return;
+  createEffect(
+    () => [!!props.open, mounted()] as const,
+    ([open, isMounted]) => {
+      if (open) {
+        if (closeTimer !== undefined) window.clearTimeout(closeTimer);
+        closeTimer = undefined;
+        setMounted(true);
+        queueMicrotask(schedulePositionUpdate);
+        return;
+      }
+
+      if (!isMounted) return;
+      const unmount = () => {
+        setMounted(false);
+        setPositioned(false);
+        props.ref?.(undefined);
+      };
+      const exitDuration = props.exitDuration ?? 0;
+      if (exitDuration === 0) {
+        unmount();
+        return;
+      }
+      closeTimer = window.setTimeout(() => {
+        unmount();
+        closeTimer = undefined;
+      }, exitDuration);
     }
+  );
 
-    if (!mounted()) return;
-    const unmount = () => {
-      setMounted(false);
-      setPositioned(false);
-      props.ref?.(undefined);
-    };
-    const exitDuration = props.exitDuration ?? 0;
-    if (exitDuration === 0) {
-      unmount();
-      return;
+  createEffect(
+    () => (props.open ? { target: props.target() } : undefined),
+    open => {
+      if (!open) return;
+      schedulePositionUpdate();
+      const resizeObserver = new ResizeObserver(schedulePositionUpdate);
+      const target = open.target;
+      if (target) resizeObserver.observe(target);
+      queueMicrotask(() => {
+        if (panelRef) resizeObserver.observe(panelRef);
+      });
+      window.addEventListener("resize", schedulePositionUpdate);
+      window.addEventListener("scroll", schedulePositionUpdate, { capture: true, passive: true });
+
+      return () => {
+        window.removeEventListener("resize", schedulePositionUpdate);
+        window.removeEventListener("scroll", schedulePositionUpdate, true);
+        resizeObserver.disconnect();
+        if (rafId !== undefined) window.cancelAnimationFrame(rafId);
+        rafId = undefined;
+      };
     }
-    closeTimer = window.setTimeout(() => {
-      unmount();
-      closeTimer = undefined;
-    }, exitDuration);
-  });
-
-  createEffect(() => {
-    if (!props.open) return;
-    schedulePositionUpdate();
-    const resizeObserver = new ResizeObserver(schedulePositionUpdate);
-    const target = props.target();
-    if (target) resizeObserver.observe(target);
-    queueMicrotask(() => {
-      if (panelRef) resizeObserver.observe(panelRef);
-    });
-    window.addEventListener("resize", schedulePositionUpdate);
-    window.addEventListener("scroll", schedulePositionUpdate, { capture: true, passive: true });
-
-    onCleanup(() => {
-      window.removeEventListener("resize", schedulePositionUpdate);
-      window.removeEventListener("scroll", schedulePositionUpdate, true);
-      resizeObserver.disconnect();
-      if (rafId !== undefined) window.cancelAnimationFrame(rafId);
-      rafId = undefined;
-    });
-  });
+  );
 
   // Runs after the update that removed `visibility: hidden`, so the panel can take focus.
   let announcedOpen = false;
-  createEffect(() => {
-    if (!props.open) {
-      announcedOpen = false;
-      return;
+  createEffect(
+    () => [!!props.open, positioned()] as const,
+    ([open, isPositioned]) => {
+      if (!open) {
+        announcedOpen = false;
+        return;
+      }
+      if (!isPositioned || announcedOpen || !panelRef) return;
+      announcedOpen = true;
+      props.onOpen?.(panelRef);
     }
-    if (!positioned() || announcedOpen || !panelRef) return;
-    announcedOpen = true;
-    const panel = panelRef;
-    untrack(() => props.onOpen?.(panel));
-  });
+  );
 
   onCleanup(() => {
     if (closeTimer !== undefined) window.clearTimeout(closeTimer);

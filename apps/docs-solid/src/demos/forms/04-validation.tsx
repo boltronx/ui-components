@@ -32,7 +32,7 @@ export default function Demo() {
   };
 
   return (
-    <form noValidate onSubmit={submit} onReset={() => setErrors({})}>
+    <form novalidate onSubmit={submit} onReset={() => setErrors({})}>
       <Stack style={{ "max-width": "22rem" }}>
         <Input label="Name" name="name" required error={errors().name} />
         <Input label="Email" name="email" type="email" required error={errors().email} />

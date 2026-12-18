@@ -31,7 +31,8 @@ npm install @boltronx/solid-ui
 # or: pnpm add @boltronx/solid-ui
 ```
 
-`solid-js` 1.9 or later is a peer dependency.
+Solid 2 is a peer dependency: `solid-js` and `@solidjs/web` 2.0 or later. For Solid 1, use
+`@boltronx/solid-ui@0.3`.
 
 The library ships no icon set. Use any library that renders an `<svg>`, such as
 [`@tabler/icons-solidjs`](https://tabler.io/icons); buttons, inputs and menus size them to fit.
@@ -54,7 +55,7 @@ import `@boltronx/solid-ui/components.css` instead; it styles the components onl
 ```ts
 // vite.config.ts
 import { colorScheme } from "@boltronx/solid-ui/vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 
 export default defineConfig({ plugins: [solid(), colorScheme()] });
@@ -91,8 +92,9 @@ export function Login() {
 ## Server-side rendering
 
 The components render on the server with their values filled in, and hydrate without mismatches.
-Every build is checked against a SolidStart app, including a form that posts to a server action
-with JavaScript off; other SSR setups work the same way. The package ships a server build for the `node`, `deno` and
+Every build is checked against an app in Solid's start mode (`@solidjs/vite-plugin` with
+`start: true`, which replaces SolidStart), including a form that posts to a server action with
+JavaScript off; other SSR setups work the same way. The package ships a server build for the `node`, `deno` and
 `worker` conditions, so it works from `node_modules` without compiling it yourself; Solid-aware
 bundlers can also compile the JSX build. Dropdowns, tooltips, `modal` and `message` only render
 in the browser. `useColorScheme()` renders the default mode on the server and switches to the
@@ -111,24 +113,26 @@ Composite inputs submit like native ones. `Select` adds one entry per picked val
 (`formData.getAll("tags")`), and `InputNumber` submits the plain number (`1234.5`) even while it
 shows `1,234.50`.
 
-While a form sends, give its submit button `loading`, e.g. from `useSubmission` with a Solid Router
-or SolidStart action:
+While a form sends, give its submit button `loading`, e.g. from an optimistic signal that a
+Solid Router form action sets on submit; it reverts once the result is on screen:
 
 ```tsx
-import { action, useSubmission } from "@solidjs/router";
+import { createOptimistic } from "solid-js";
+import { formAction } from "@solidjs/router";
 import { Button, Input } from "@boltronx/solid-ui";
 
-const subscribe = action(async (formData: FormData) => {
+const subscribe = formAction(async (formData: FormData) => {
   "use server";
   // save formData.get("email")
 }, "subscribe");
 
 export function SubscribeForm() {
-  const submission = useSubmission(subscribe);
+  const [sending, setSending] = createOptimistic(false);
+  subscribe.onSubmit(() => setSending(true));
   return (
     <form action={subscribe} method="post">
       <Input label="Email" name="email" type="email" required />
-      <Button type="submit" variant="primary" loading={submission.pending}>
+      <Button type="submit" variant="primary" loading={sending()}>
         Subscribe
       </Button>
     </form>

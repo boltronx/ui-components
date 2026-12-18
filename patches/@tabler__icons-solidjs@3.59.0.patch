@@ -1,0 +1,39 @@
+diff --git a/dist/source/createSolidComponent.jsx b/dist/source/createSolidComponent.jsx
+index e2843e64c8e11e5d218170c1836ef3ecccbd1a39..3f77f32ca9c139dae0f3ff762d5a3f598e3c387b 100644
+--- a/dist/source/createSolidComponent.jsx
++++ b/dist/source/createSolidComponent.jsx
+@@ -1,17 +1,11 @@
+ import defaultAttributes from './defaultAttributes';
+-import { splitProps } from 'solid-js';
+-import { Dynamic } from 'solid-js/web';
++// Solid 2: omit replaces splitProps, and dynamic() the Dynamic component.
++import { omit } from 'solid-js';
++import { dynamic } from '@solidjs/web';
+ const createSolidComponent = (type, iconName, iconNamePascal, iconNode) => {
+     const Component = (props) => {
+-        const [localProps, rest] = splitProps(props, [
+-            'color',
+-            'size',
+-            'stroke',
+-            'strokeWidth',
+-            'title',
+-            'children',
+-            'class',
+-        ]);
++        const localProps = props;
++        const rest = omit(props, 'color', 'size', 'stroke', 'strokeWidth', 'title', 'children', 'class');
+         const attributes = defaultAttributes[type];
+         // Read inside a function, so the tracking scope of the JSX expression
+         // that calls it follows the props: a value read here once would not
+@@ -29,7 +23,10 @@ const createSolidComponent = (type, iconName, iconNamePascal, iconNode) => {
+                 'stroke-width': strokeValue() ?? attributes['stroke-width'],
+             })}>
+         {localProps.title != null && <title>{localProps.title}</title>}
+-        {iconNode.map(([tag, attrs]) => (<Dynamic component={tag} {...attrs}/>))}
++        {iconNode.map(([tag, attrs]) => {
++            const Node = dynamic(() => tag);
++            return <Node {...attrs}/>;
++        })}
+         {localProps.children}
+       </svg>);
+     };
