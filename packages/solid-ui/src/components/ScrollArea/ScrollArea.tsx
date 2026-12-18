@@ -156,7 +156,8 @@ export function ScrollArea(props: ScrollAreaProps) {
   });
 
   createEffect(
-    () => props.offsetScrollbars,
+    // What the thumbs depend on besides the viewport's size and scroll, which have listeners.
+    () => [props.offsetScrollbars, scrollbars()],
     () => {
       if (viewport) updateThumbs();
     }

@@ -117,12 +117,19 @@ function trapTab(event: KeyboardEvent) {
 }
 
 let idCounter = 0;
-let getModals: (() => ModalItem[]) | undefined;
+/**
+ * The open modals, oldest first, kept in step with the host's list but updated at once: Solid
+ * commits the list later, so closeAll() right after open() would otherwise miss the new modal.
+ */
+const openModals: ModalItem[] = [];
+function forget(id: number) {
+  const index = openModals.findIndex(item => item.id === id);
+  if (index !== -1) openModals.splice(index, 1);
+}
 let setModals: ((updater: (prev: ModalItem[]) => ModalItem[]) => void) | undefined;
 
 function ModalContainer() {
   const [modals, setModalList] = createSignal<ModalItem[]>([]);
-  getModals = modals;
   setModals = setModalList;
 
   createEffect(
@@ -134,12 +141,10 @@ function ModalContainer() {
   onCleanup(() => {
     document.documentElement.classList.remove("bx-scroll-locked");
     // An unmounted ModalHost hands over to a fresh container on the next open.
-    if (setModals === setModalList) {
-      getModals = undefined;
-      setModals = undefined;
-    }
-    // Its modals go with it, so their promises settle and their key listeners come off.
-    for (const item of modals()) item.destroy();
+    if (setModals === setModalList) setModals = undefined;
+    // Its modals go with it, so their promises settle and their key listeners come off. All of
+    // them, including one opened since the list last committed.
+    for (const item of [...openModals]) item.destroy();
   });
 
   return (
@@ -301,7 +306,7 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
       // Set while onBeforeClose decides, so a second dismissal doesn't ask it again.
       let deciding = false;
 
-      const isTopModal = () => getModals?.().at(-1)?.id === id;
+      const isTopModal = () => openModals.at(-1)?.id === id;
 
       const close = async (value?: T | ModalDismissReason | undefined) => {
         if (closed || deciding) return;
@@ -323,6 +328,7 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
         // Let the exit state paint before starting teardown timing.
         requestAnimationFrame(() => {
           window.setTimeout(() => {
+            forget(id);
             setModals?.(prev => prev.filter(item => item.id !== id));
             // Committed now, so the dialog is gone from the page before focus is checked.
             flush();
@@ -345,6 +351,7 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
       const destroy = () => {
         if (closed) return;
         closed = true;
+        forget(id);
         window.removeEventListener("keydown", onKeyDown);
         resolve("closeAll");
         dispose();
@@ -370,6 +377,7 @@ function open<T = string>(options: ModalOptions<T>): Promise<T | ModalDismissRea
         options: resolvedOptions
       } as unknown as ModalItem;
     });
+    openModals.push(item);
     setModals?.(prev => [...prev, item]);
   });
 }
@@ -387,7 +395,7 @@ function reportCloseError(error: unknown) {
 }
 
 function closeAll() {
-  for (const item of getModals?.() ?? []) item.close("closeAll").catch(reportCloseError);
+  for (const item of [...openModals]) item.close("closeAll").catch(reportCloseError);
 }
 
 export const modal = {

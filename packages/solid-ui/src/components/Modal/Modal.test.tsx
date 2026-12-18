@@ -95,6 +95,20 @@ describe("modal", () => {
     await expect(result).resolves.toBe("ok");
   });
 
+  it("closes a modal opened in the same task with closeAll", async () => {
+    render(() => <ModalHost />);
+    const result = modal.open({ content: () => <Modal aria-label="Brief">Content</Modal> });
+    modal.closeAll();
+    await expect(result).resolves.toBe("closeAll");
+  });
+
+  it("settles a modal opened in the same task when the ModalHost unmounts", async () => {
+    const { unmount } = render(() => <ModalHost />);
+    const result = modal.open({ content: () => <Modal aria-label="Brief">Content</Modal> });
+    unmount();
+    await expect(result).resolves.toBe("closeAll");
+  });
+
   it("settles its open modals when the ModalHost unmounts", async () => {
     const { unmount } = render(() => <ModalHost />);
     const result = modal.open({

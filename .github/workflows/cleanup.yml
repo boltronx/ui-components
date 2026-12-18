@@ -42,9 +42,12 @@ jobs:
           cutoff=$(date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
 
           # The run each workflow's badge shows: its latest completed one on the default branch.
+          # An assignment first: a failure inside a for loop's word list would not stop the step,
+          # and an empty keep list would delete the runs it is there to keep.
+          workflows=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows" \
+            --jq '.workflows[].id')
           : > keep-ids.txt
-          for workflow in $(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows" \
-            --jq '.workflows[].id'); do
+          for workflow in $workflows; do
             gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
               -f branch="$DEFAULT_BRANCH" -f status=completed -f per_page=1 \
               --jq '.workflow_runs[].id' >> keep-ids.txt

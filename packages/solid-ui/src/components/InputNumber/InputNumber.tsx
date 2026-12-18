@@ -216,8 +216,7 @@ export function InputNumber(props: InputNumberProps) {
     () => {
       // Typing just before the reset would otherwise still report the old value.
       debouncedInput.cancel();
-      state.reset();
-      const value = round(state.value());
+      const value = round(state.reset());
       setRawText(value === null ? "" : String(value));
     }
   );

@@ -70,7 +70,16 @@ export function createControllableSignal<T>(options: {
   const setValue = (next: T) => {
     if (!untrack(isControlled)) setInternal(() => next);
   };
-  const reset = () => setValue(untrack(defaultValue));
+  /**
+   * Restores the default when uncontrolled. Returns the value the input shows now: Solid commits
+   * the write later, so `value()` read right after still gives the one from before the reset.
+   */
+  const reset = (): T => {
+    if (untrack(isControlled)) return untrack(controlled) as T;
+    const next = untrack(defaultValue);
+    setInternal(() => next);
+    return next;
+  };
   return { value, setValue, reset, isControlled };
 }
 
