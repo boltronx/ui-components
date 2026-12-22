@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 
 import { describe, expect, it } from "vitest";
 
@@ -87,27 +87,35 @@ describe("mergeStyle", () => {
   });
 });
 
+// Created in a root, as a component would; written from outside it, as an event handler would
+// (Solid 2 rejects writes from inside an owner), then flushed so the write reads back.
 describe("createControllableSignal", () => {
   it("keeps its own state when uncontrolled and resets to the default", () => {
-    createRoot(dispose => {
-      const state = createControllableSignal({ value: () => undefined, defaultValue: () => "a" });
-      state.setValue("b");
-      expect(state.value()).toBe("b");
-      state.reset();
-      expect(state.value()).toBe("a");
-      dispose();
-    });
+    const { state, dispose } = createRoot(dispose => ({
+      state: createControllableSignal({ value: () => undefined, defaultValue: () => "a" }),
+      dispose
+    }));
+    state.setValue("b");
+    flush();
+    expect(state.value()).toBe("b");
+    state.reset();
+    flush();
+    expect(state.value()).toBe("a");
+    dispose();
   });
 
   it("follows the parent when controlled", () => {
-    createRoot(dispose => {
-      const [value, setValue] = createSignal<string | undefined>("x");
-      const state = createControllableSignal({ value, defaultValue: () => "a" });
-      state.setValue("ignored");
-      expect(state.value()).toBe("x");
-      setValue("y");
-      expect(state.value()).toBe("y");
-      dispose();
-    });
+    const [value, setValue] = createSignal<string | undefined>("x");
+    const { state, dispose } = createRoot(dispose => ({
+      state: createControllableSignal({ value, defaultValue: () => "a" }),
+      dispose
+    }));
+    state.setValue("ignored");
+    flush();
+    expect(state.value()).toBe("x");
+    setValue("y");
+    flush();
+    expect(state.value()).toBe("y");
+    dispose();
   });
 });

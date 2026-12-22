@@ -10,8 +10,14 @@ minimumReleaseAge: 4320
 allowBuilds:
   esbuild: true
 
-# GHSA-g3hv-75wg-m249, a minimatch denial of service through crafted glob patterns, is fixed
-# only in 11.x, which ESLint and typescript-eslint don't allow yet (they ask for ^10). Lint runs
-# fine on 11; remove this override once they move to it.
 overrides:
-  minimatch: ^11.0.3
+  # Peer ranges that are behind: see the Tabler note below; jest-dom 8 is an optional peer of the
+  # plugin's test setup, which it still fits.
+  "@tabler/icons-solidjs>solid-js:peer": ^2.0.0
+  "@solidjs/vite-plugin>@testing-library/jest-dom:peer": ^8.0.0
+
+# Tabler's Solid icons still target Solid 1. The patch moves their JSX source (the "solid"
+# export condition, which the apps' Solid compiler builds) to the Solid 2 APIs, and the peer
+# override above accepts Solid 2. Remove both once Tabler releases icons for Solid 2.
+patchedDependencies:
+  "@tabler/icons-solidjs@3.60.0": patches/@tabler__icons-solidjs@3.60.0.patch

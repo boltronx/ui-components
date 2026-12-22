@@ -1,13 +1,13 @@
-import type { JSX } from "solid-js";
 import {
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
-  onCleanup,
-  splitProps,
+  omit,
+  onSettled,
   untrack
 } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import {
   afterFormReset,
@@ -16,16 +16,26 @@ import {
   onFormReset,
   submitImplicitly
 } from "../../utils/form";
-import type { BaseProps } from "../../utils/style";
+import { ariaBoolean, type BaseProps } from "../../utils/style";
 import { describedBy, Field, type FieldOwnProps } from "../Field/Field";
 import { useReadOnly } from "../ReadOnly/ReadOnly";
 
 type NativeTextareaProps = Omit<
   JSX.TextareaHTMLAttributes<HTMLTextAreaElement>,
-  "class" | "style" | "value" | "defaultValue" | "ref" | "children" | "readOnly" | "readonly"
+  | "class"
+  | "style"
+  | "id"
+  | "required"
+  | "value"
+  | "defaultValue"
+  | "ref"
+  | "children"
+  | "readOnly"
+  | "readonly"
 >;
 
 export interface TextareaProps extends NativeTextareaProps, FieldOwnProps, BaseProps {
+  id?: string;
   /** Controlled value. The parent owns it; a form reset leaves it in place. */
   value?: string;
   /** Uncontrolled starting value; a form reset restores it. */
@@ -44,53 +54,60 @@ export interface TextareaProps extends NativeTextareaProps, FieldOwnProps, BaseP
 }
 
 export function Textarea(props: TextareaProps) {
-  const [local, field, rest] = splitProps(
+  // label, description and error go to the Field, the rest of the native props to the <textarea>.
+  const rest = omit(
     props,
-    [
-      "class",
-      "style",
-      "id",
-      "value",
-      "defaultValue",
-      "readOnly",
-      "autoFocus",
-      "resize",
-      "showCount",
-      "autoSize",
-      "maxRows",
-      "submitOnEnter",
-      "ref"
-    ],
-    ["label", "description", "error"]
+    "class",
+    "style",
+    "id",
+    "value",
+    "defaultValue",
+    "readOnly",
+    "autoFocus",
+    "resize",
+    "showCount",
+    "autoSize",
+    "maxRows",
+    "submitOnEnter",
+    "ref",
+    "label",
+    "description",
+    "error"
   );
 
   const generatedId = createUniqueId();
-  const textareaId = () => local.id ?? `bx-textarea-${generatedId}`;
-  const isReadOnly = useReadOnly(() => local.readOnly === true);
+  const textareaId = () => props.id ?? `bx-textarea-${generatedId}`;
+  const isReadOnly = useReadOnly(() => props.readOnly === true);
   const [characterCount, setCharacterCount] = createSignal(
-    untrack(() => String(local.value ?? local.defaultValue ?? "").length)
+    untrack(() => String(props.value ?? props.defaultValue ?? "").length)
   );
-  /** "N characters left" once within a tenth of maxLength (at least 10), else nothing. */
+  /** "N characters left" once within a tenth of maxlength (at least 10), else nothing. */
   const remainingAnnouncement = () => {
-    if (rest.maxLength === undefined) return "";
-    const max = Number(rest.maxLength);
+    if (rest.maxlength === undefined) return "";
+    const max = Number(rest.maxlength);
     const left = Math.max(0, max - characterCount());
     if (left > Math.max(10, max / 10)) return "";
     return `${left} ${left === 1 ? "character" : "characters"} left`;
   };
   // Read once: the text is only the starting point, so later changes to it (or every keystroke
   // of a controlled value) would rewrite the DOM and move what a reset restores.
-  const initialText = untrack(() => local.value ?? local.defaultValue);
+  const initialText = untrack(() => props.value ?? props.defaultValue);
   let textarea: HTMLTextAreaElement | undefined;
   // What the native listeners and the resize observer read, as memos: they have no reactive owner,
   // and reading a prop written as a condition (`maxRows={a() ? 4 : 8}`) there would make Solid
   // create a computation that is never disposed.
-  const autoSize = createMemo(() => local.autoSize === true);
-  const maxRows = createMemo(() => local.maxRows);
-  const submitOnEnter = createMemo(() => local.submitOnEnter === true);
+  const autoSize = createMemo(() => props.autoSize === true);
+  const maxRows = createMemo(() => props.maxRows);
+  const submitOnEnter = createMemo(() => props.submitOnEnter === true);
+  // Only on mount, as a native autofocus attribute would.
+  const autoFocus = untrack(() => props.autoFocus === true);
 
-  /** Sizes the box to its content, borders included since the box is border-box. */
-  function fit() {
+  /**
+   * Sizes the box to its content, borders included since the box is border-box. Called from an
+   * effect and a resize observer, so its reads are untracked: they decide nothing about reruns.
+   */
+  const fit = () => untrack(fitNow);
+  function fitNow() {
     const el = textarea;
     if (!el || !autoSize()) return;
     el.style.height = "auto";
@@ -110,14 +127,35 @@ export function Textarea(props: TextareaProps) {
     el.style.height = `${height}px`;
   }
 
-  createEffect(() => {
-    if (local.value !== undefined) setCharacterCount(local.value.length);
-    fit();
+  // Refits when the controlled text or the sizing props change. Tracked here, applied in the
+  // second function, which may write the count.
+  createEffect(
+    () => [props.value, autoSize(), maxRows()] as const,
+    ([value]) => {
+      if (value !== undefined) setCharacterCount(value.length);
+      fit();
+    }
+  );
+
+  // Wrapping follows the width, which is unknown until the box is laid out and can change with its
+  // container, so an auto-sized box refits whenever its width changes. Set up once it is mounted:
+  // a ref callback can't register cleanup in Solid 2.
+  onSettled(() => {
+    const el = textarea;
+    if (!el || !untrack(autoSize)) return;
+    let width = 0;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   });
 
   keepControlledOnReset(
     () => textarea,
-    () => local.value
+    () => props.value
   );
   onFormReset(
     () => textarea,
@@ -131,15 +169,18 @@ export function Textarea(props: TextareaProps) {
   return (
     <Field
       id={textareaId()}
-      label={field.label}
-      description={field.description}
-      error={field.error}
+      label={props.label}
+      description={props.description}
+      error={props.error}
       required={rest.required}
-      class={local.class}
-      style={local.style}
+      class={props.class}
+      style={props.style}
     >
       <textarea
         {...rest}
+        // Spread only when controlled: Solid 2 applies a spread again whole when any of it changes,
+        // and a `value` of undefined would then clear what the user typed.
+        {...(props.value === undefined ? {} : { value: props.value })}
         ref={el => {
           textarea = el;
           el.addEventListener("input", () => {
@@ -153,31 +194,18 @@ export function Textarea(props: TextareaProps) {
             event.preventDefault();
             if (el.form) submitImplicitly(el.form);
           });
-          if (local.autoSize) {
-            // Wrapping follows the width, which is unknown until the box is laid out and can change
-            // with its container, so refit whenever the width changes.
-            let width = 0;
-            const observer = new ResizeObserver(() => {
-              if (el.clientWidth === width) return;
-              width = el.clientWidth;
-              fit();
-            });
-            observer.observe(el);
-            onCleanup(() => observer.disconnect());
-          }
-          if (local.autoFocus) queueMicrotask(() => el.focus());
-          local.ref?.(el);
+          if (autoFocus) queueMicrotask(() => el.focus());
+          props.ref?.(el);
         }}
         id={textareaId()}
         class="bx-Input-control bx-Textarea"
-        value={local.value ?? undefined}
         // Omitted rather than false: the server writes any readonly attribute, even "false".
-        readOnly={isReadOnly() || undefined}
+        readonly={isReadOnly() || undefined}
         data-readonly={isReadOnly() ? "" : undefined}
-        aria-invalid={field.error ? true : undefined}
-        aria-describedby={describedBy(textareaId(), field)}
-        rows={rest.rows ?? (local.autoSize ? 1 : undefined)}
-        style={{ resize: local.resize ?? "none" }}
+        aria-invalid={ariaBoolean(props.error ? true : undefined)}
+        aria-describedby={describedBy(textareaId(), props)}
+        rows={rest.rows ?? (props.autoSize ? 1 : undefined)}
+        style={{ resize: props.resize ?? "none" }}
       >
         {/*
           A textarea's text is its default: it fills an untouched box, is what a reset restores,
@@ -185,12 +213,12 @@ export function Textarea(props: TextareaProps) {
         */}
         {initialText}
       </textarea>
-      {local.showCount ? (
+      {props.showCount ? (
         <>
           {/* Read out only near the limit, not as "12 slash 200" on every keystroke. */}
           <div class="bx-Textarea-count" aria-hidden="true">
             {characterCount()}
-            {rest.maxLength !== undefined ? `/${rest.maxLength}` : null}
+            {rest.maxlength !== undefined ? `/${rest.maxlength}` : null}
           </div>
           <span class="bx-visually-hidden" aria-live="polite">
             {remainingAnnouncement()}

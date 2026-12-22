@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type Size = "xs" | "sm" | "md" | "lg" | "xl";
 export type SizeProp = Size | (string & {}) | number;
@@ -19,6 +19,15 @@ export type AlignItems =
 export interface BaseProps {
   class?: string;
   style?: StyleProp;
+}
+
+/**
+ * A boolean ARIA state as its attribute value. Solid 2 removes an attribute set to `false`, but
+ * ARIA reads a missing state differently from "false" (a collapsed button is aria-expanded="false",
+ * not a button that expands nothing), so true and false are written out and undefined leaves it off.
+ */
+export function ariaBoolean(value: boolean | undefined | null): "true" | "false" | undefined {
+  return value == null ? undefined : value ? "true" : "false";
 }
 
 const SIZES = new Set<string>(["xs", "sm", "md", "lg", "xl"]);

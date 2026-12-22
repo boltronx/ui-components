@@ -31,7 +31,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -64,9 +64,9 @@ jobs:
       # Real framework builds, using the libraries built above:
       # - Next.js fails if a server module imports a hook, and its prerendered HTML shows the
       #   server render of each kind of component.
-      # - SolidStart renders the page on the server, and its form posts to a server action
+      # - Solid's start mode renders the page on the server, and its form posts to a server action
       #   without JavaScript.
-      - name: Test with Next.js and SolidStart (SSR, Server Components, server actions)
+      - name: Test with Next.js and Solid start mode (SSR, Server Components, server actions)
         run: pnpm test:fixtures
 
       - name: Check the published packages

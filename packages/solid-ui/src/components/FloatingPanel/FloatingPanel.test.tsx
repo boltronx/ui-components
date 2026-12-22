@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { render, waitFor } from "@solidjs/testing-library";
 
 import { describe, expect, it, vi } from "vitest";
@@ -23,7 +23,13 @@ function renderPanel(options: { exitDuration?: number; onOpen?: (panel: HTMLDivE
     </>
   ));
   const panel = () => document.querySelector<HTMLElement>(".panel");
-  return { setOpen, panel };
+  // Committed right away, as Solid 2 batches writes until a microtask: the checks that follow look
+  // at the DOM the write produces.
+  const open_ = (value: boolean) => {
+    setOpen(value);
+    flush();
+  };
+  return { setOpen: open_, panel };
 }
 
 describe("FloatingPanel", () => {

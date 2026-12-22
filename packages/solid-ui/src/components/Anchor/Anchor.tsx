@@ -1,5 +1,5 @@
-import { type JSX, splitProps, type ValidComponent } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { omit } from "solid-js";
+import { dynamic, type JSX, type ValidComponent } from "@solidjs/web";
 
 import { type BaseProps, cx } from "../../utils/style";
 
@@ -14,16 +14,18 @@ export interface AnchorProps
 
 /** A styled link. Pass `component={A}` to keep client-side routing. */
 export function Anchor(props: AnchorProps) {
-  const [local, others] = splitProps(props, ["children", "component", "class", "underline"]);
+  const others = omit(props, "children", "component", "class", "underline");
+
+  // Made once: a stable component that swaps the element when the prop changes.
+  const Root = dynamic(() => props.component ?? "a");
 
   return (
-    <Dynamic
+    <Root
       {...others}
-      component={local.component ?? "a"}
-      class={cx("bx-Anchor", local.class)}
-      data-underline={local.underline ?? "hover"}
+      class={cx("bx-Anchor", props.class)}
+      data-underline={props.underline ?? "hover"}
     >
-      {local.children}
-    </Dynamic>
+      {props.children}
+    </Root>
   );
 }

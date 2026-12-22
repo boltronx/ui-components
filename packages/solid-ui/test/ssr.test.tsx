@@ -1,10 +1,10 @@
 // @vitest-environment node
-// Server rendering, as SolidStart and other SSR frameworks do it: in Node, with no window or
+// Server rendering, as Solid's start mode and other SSR frameworks do it: in Node, with no window or
 // document, compiled with Solid's SSR compiler. Importing the package and rendering every
 // component must not touch browser APIs.
 import { existsSync } from "node:fs";
 
-import { renderToString } from "solid-js/web";
+import { renderToString } from "@solidjs/web";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -56,7 +56,8 @@ describe("server rendering", () => {
   it("renders Flex's responsive direction, so the layout is right before JavaScript runs", () => {
     const html = renderToString(() => <KitchenSink />);
     const flex = /<section[^>]*class="bx-Flex[^>]*>/.exec(html)?.[0] ?? "";
-    expect(flex).toContain('data-direction-md=""');
+    // An empty attribute, which Solid 2 writes bare (`data-direction-md`), as HTML allows.
+    expect(flex).toMatch(/\sdata-direction-md(=""|[\s>])/);
     expect(flex).toMatch(/--bx-flex-direction:\s*column/);
     expect(flex).toMatch(/--bx-flex-direction-md:\s*row/);
   });

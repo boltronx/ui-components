@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
+import { useHref } from "@solidjs/router";
 
 import { Anchor, Card, Code, SimpleGrid, Stack, Text, Title } from "@boltronx/solid-ui";
 
@@ -11,7 +11,7 @@ const setupStyles = `import "@boltronx/solid-ui/styles.css";`;
 
 const setupVite = `// vite.config.ts
 import { colorScheme } from "@boltronx/solid-ui/vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 
 export default defineConfig({ plugins: [solid(), colorScheme()] });`;
@@ -83,10 +83,7 @@ export function GettingStarted() {
       <Section title="4. Build a form">
         <Text>
           Inputs submit through <Code>FormData</Code>, so there is no form state to manage.{" "}
-          <Anchor component={A} href="/forms">
-            Read the forms guide
-          </Anchor>
-          .
+          <Anchor href={useHref(() => "/forms")()}>Read the forms guide</Anchor>.
         </Text>
         <Code block>{firstForm}</Code>
       </Section>
@@ -98,7 +95,7 @@ export function GettingStarted() {
               <Card>
                 <Stack gap="xs">
                   <Title order={3} size={5}>
-                    <Anchor component={A} href={`/components/${section.slug}`}>
+                    <Anchor href={useHref(() => `/components/${section.slug}`)()}>
                       {section.title}
                     </Anchor>
                   </Title>

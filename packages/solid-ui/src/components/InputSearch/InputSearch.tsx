@@ -1,4 +1,5 @@
-import { createEffect, createSignal, type JSX, splitProps, untrack } from "solid-js";
+import { createEffect, createSignal, omit, untrack } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { CloseIcon } from "../../icons";
 import { createSearchCall } from "../../utils/debounce";
@@ -6,7 +7,7 @@ import { afterFormReset, isCompositionKey, onFormReset } from "../../utils/form"
 import { Input, type InputProps } from "../Input/Input";
 import { useReadOnly } from "../ReadOnly/ReadOnly";
 
-export interface InputSearchProps extends Omit<InputProps, "type" | "rightSection" | "inputMode"> {
+export interface InputSearchProps extends Omit<InputProps, "type" | "rightSection" | "inputmode"> {
   /** Replaces the cross on the clear button. */
   clearIcon?: JSX.Element;
   /**
@@ -22,7 +23,8 @@ export interface InputSearchProps extends Omit<InputProps, "type" | "rightSectio
 }
 
 export function InputSearch(props: InputSearchProps) {
-  const [local, inputProps] = splitProps(props, [
+  const inputProps = omit(
+    props,
     "ref",
     "inputClass",
     "clearIcon",
@@ -30,11 +32,11 @@ export function InputSearch(props: InputSearchProps) {
     "onSearchDebounceMs",
     "onSearchMinLength",
     "onKeyDown"
-  ]);
+  );
   const search = createSearchCall({
-    callback: () => local.onSearch,
-    delay: () => local.onSearchDebounceMs,
-    minLength: () => local.onSearchMinLength
+    callback: () => props.onSearch,
+    delay: () => props.onSearchDebounceMs,
+    minLength: () => props.onSearchMinLength
   });
   const [hasValue, setHasValue] = createSignal(
     untrack(() => String(inputProps.value ?? inputProps.defaultValue ?? "").length > 0)
@@ -42,9 +44,12 @@ export function InputSearch(props: InputSearchProps) {
   const isReadOnly = useReadOnly(() => inputProps.readOnly === true);
   let input: HTMLInputElement | undefined;
 
-  createEffect(() => {
-    if (inputProps.value !== undefined) setHasValue(String(inputProps.value).length > 0);
-  });
+  createEffect(
+    () => inputProps.value,
+    value => {
+      if (value !== undefined) setHasValue(String(value).length > 0);
+    }
+  );
 
   onFormReset(
     () => input,
@@ -66,7 +71,7 @@ export function InputSearch(props: InputSearchProps) {
   };
 
   const handleKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = event => {
-    const handler = local.onKeyDown;
+    const handler = props.onKeyDown;
     if (typeof handler === "function") handler(event);
     else handler?.[0](handler[1], event);
     // Enter asks for results now; the form's own Enter handling is left as it is.
@@ -76,7 +81,7 @@ export function InputSearch(props: InputSearchProps) {
   return (
     <Input
       {...inputProps}
-      inputClass={local.inputClass ? `bx-InputSearch ${local.inputClass}` : "bx-InputSearch"}
+      inputClass={props.inputClass ? `bx-InputSearch ${props.inputClass}` : "bx-InputSearch"}
       type="search"
       onKeyDown={handleKeyDown}
       ref={element => {
@@ -85,7 +90,7 @@ export function InputSearch(props: InputSearchProps) {
           setHasValue(element.value.length > 0);
           search.schedule(element.value);
         });
-        local.ref?.(element);
+        props.ref?.(element);
       }}
       rightSection={
         hasValue() && !inputProps.disabled && !isReadOnly()
@@ -99,7 +104,7 @@ export function InputSearch(props: InputSearchProps) {
                   tabindex={-1}
                   onClick={clear}
                 >
-                  {local.clearIcon ?? <CloseIcon />}
+                  {props.clearIcon ?? <CloseIcon />}
                 </button>
               )
             }

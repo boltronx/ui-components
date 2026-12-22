@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { render, screen } from "@solidjs/testing-library";
 
 import { userEvent } from "@testing-library/user-event";
@@ -72,6 +72,7 @@ describe("Checkbox", () => {
     expect(box).not.toHaveAttribute("aria-invalid");
     expect(box).toHaveAccessibleDescription("Required to continue");
     setError("Accept the terms to continue");
+    flush();
     expect(box).toHaveAttribute("aria-invalid", "true");
     expect(box).toHaveAccessibleDescription("Required to continue Accept the terms to continue");
     expect(await focusFirstInvalid()).toBe(box);

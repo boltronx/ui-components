@@ -2,6 +2,8 @@ name: Clean up workflow runs
 
 # Deletes completed workflow runs older than a week, so the Actions tab only shows recent history.
 # Release runs are kept: each npm provenance statement links to the run that built that version.
+# So is each workflow's latest completed run on the default branch, which its status badge shows:
+# without it, the badge of a workflow that hasn't run for a week reads "no status".
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -29,6 +31,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DAYS: ${{ inputs.days || 7 }}
       KEEP_WORKFLOW: .github/workflows/release.yml
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - name: Delete runs
         run: |
@@ -38,11 +41,25 @@ jobs:
           fi
           cutoff=$(date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
 
+          # The run each workflow's badge shows: its latest completed one on the default branch.
+          # An assignment first: a failure inside a for loop's word list would not stop the step,
+          # and an empty keep list would delete the runs it is there to keep.
+          workflows=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows" \
+            --jq '.workflows[].id')
+          : > keep-ids.txt
+          for workflow in $workflows; do
+            gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+              -f branch="$DEFAULT_BRANCH" -f status=completed -f per_page=1 \
+              --jq '.workflow_runs[].id' >> keep-ids.txt
+          done
+
           # Collect the ids first, so deleting doesn't shift the pages being read.
           gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/actions/runs" \
             -f created="<$cutoff" -f status=completed -f per_page=100 \
             --jq '.workflow_runs[] | select(.path | startswith(env.KEEP_WORKFLOW) | not) | .id' \
-            > run-ids.txt
+            > old-ids.txt
+          # grep exits 1 when every old run is kept; that is not a failure.
+          grep -vxF -f keep-ids.txt old-ids.txt > run-ids.txt || [[ $? -eq 1 ]]
 
           deleted=0
           failed=0
@@ -54,5 +71,5 @@ jobs:
             fi
           done < run-ids.txt
 
-          echo "Deleted $deleted runs from before $cutoff ($failed failed)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Deleted $deleted runs from before $cutoff ($failed failed); kept $(wc -l < keep-ids.txt) latest runs for the badges." >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::Deleted $deleted runs older than $DAYS days ($failed failed)."

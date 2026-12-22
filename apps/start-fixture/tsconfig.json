@@ -2,8 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
-    "types": ["vite/client", "@solidjs/start/env", "node"],
+    "jsxImportSource": "@solidjs/web",
+    "types": ["vite/client", "@solidjs/vite-plugin/virtual-modules", "node"],
     "paths": {
       "~/*": ["./src/*"]
     }

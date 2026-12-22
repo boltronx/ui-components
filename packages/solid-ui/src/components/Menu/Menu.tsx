@@ -1,17 +1,17 @@
-import type { Accessor, JSX } from "solid-js";
+import type { Accessor } from "solid-js";
 import {
   createContext,
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
-  onCleanup,
-  onMount,
+  onSettled,
   Show,
   useContext
 } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
-import { type BaseProps, cx } from "../../utils/style";
+import { ariaBoolean, type BaseProps, cx } from "../../utils/style";
 import { FloatingPanel, type FloatingPosition } from "../FloatingPanel/FloatingPanel";
 
 export type MenuPosition = FloatingPosition;
@@ -94,14 +94,14 @@ function MenuRoot(props: MenuProps) {
     closeMenu(true);
   };
 
-  createEffect(() => {
-    if (!open()) return;
+  createEffect(open, isOpen => {
+    if (!isOpen) return;
     document.addEventListener("click", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
-    onCleanup(() => {
+    return () => {
       document.removeEventListener("click", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
-    });
+    };
   });
 
   const context: MenuContextValue = {
@@ -118,7 +118,7 @@ function MenuRoot(props: MenuProps) {
   };
 
   return (
-    <MenuContext.Provider value={context}>
+    <MenuContext value={context}>
       <div
         ref={el => (menuRef = el)}
         class={cx("bx-Menu", props.class)}
@@ -132,7 +132,7 @@ function MenuRoot(props: MenuProps) {
       >
         {props.children}
       </div>
-    </MenuContext.Provider>
+    </MenuContext>
   );
 }
 
@@ -144,7 +144,7 @@ export function MenuTarget(props: { children?: JSX.Element; class?: string; aria
   const [standalone, setStandalone] = createSignal(false);
   let targetRef: HTMLDivElement | undefined;
 
-  onMount(() => {
+  onSettled(() => {
     // A child already marked as the menu button (e.g. SplitButton's arrow half) wins over the
     // first focusable one.
     const focusable =
@@ -156,14 +156,16 @@ export function MenuTarget(props: { children?: JSX.Element; class?: string; aria
   });
 
   // A focusable child, e.g. an IconButton, is the menu button, so it carries the button's state.
-  createEffect(() => {
-    const element = menu?.trigger();
-    if (!menu || !element || standalone()) return;
-    element.setAttribute("aria-haspopup", "menu");
-    element.setAttribute("aria-expanded", String(menu.open()));
-    if (menu.open()) element.setAttribute("aria-controls", menu.menuId);
-    else element.removeAttribute("aria-controls");
-  });
+  createEffect(
+    () => ({ element: menu?.trigger(), standalone: standalone(), open: menu?.open() === true }),
+    ({ element, standalone, open }) => {
+      if (!menu || !element || standalone) return;
+      element.setAttribute("aria-haspopup", "menu");
+      element.setAttribute("aria-expanded", String(open));
+      if (open) element.setAttribute("aria-controls", menu.menuId);
+      else element.removeAttribute("aria-controls");
+    }
+  );
 
   const handleKeyDown = (event: KeyboardEvent) => {
     // Only the trigger's keys, as only its clicks toggle: not SplitButton's main half.
@@ -189,9 +191,9 @@ export function MenuTarget(props: { children?: JSX.Element; class?: string; aria
       ref={el => (targetRef = el)}
       class={cx("bx-Menu-target", props.class)}
       role={standalone() ? "button" : undefined}
-      tabIndex={standalone() ? 0 : undefined}
+      tabindex={standalone() ? 0 : undefined}
       aria-haspopup={standalone() ? "menu" : undefined}
-      aria-expanded={standalone() && menu ? menu.open() : undefined}
+      aria-expanded={ariaBoolean(standalone() && menu ? menu.open() : undefined)}
       aria-controls={standalone() && menu?.open() ? menu.menuId : undefined}
       aria-label={standalone() ? props.ariaLabel : undefined}
       onKeyDown={handleKeyDown}
@@ -307,10 +309,10 @@ export function MenuItem(props: MenuItemProps) {
       data-selected={props.selected ? "" : undefined}
       data-danger={props.danger ? "" : undefined}
       role={props.selected === undefined ? "menuitem" : "menuitemradio"}
-      aria-checked={props.selected === undefined ? undefined : props.selected}
+      aria-checked={ariaBoolean(props.selected === undefined ? undefined : props.selected)}
       // Focus moves between items with the arrow keys, so items are not separate Tab stops.
-      tabIndex={-1}
-      aria-disabled={props.disabled === true}
+      tabindex={-1}
+      aria-disabled={ariaBoolean(props.disabled === true)}
       onClick={activate}
       onKeyDown={event => {
         if (event.key !== "Enter" && event.key !== " ") return;

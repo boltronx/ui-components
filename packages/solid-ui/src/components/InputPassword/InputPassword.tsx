@@ -1,29 +1,34 @@
-import { createSignal, type JSX, onCleanup, onMount, splitProps } from "solid-js";
+import { createSignal, flush, omit, onSettled } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { EyeIcon, EyeOffIcon } from "../../icons";
 import { Input, type InputProps } from "../Input/Input";
 
 export interface InputPasswordProps extends Omit<
   InputProps,
-  "type" | "rightSection" | "inputMode"
+  "type" | "rightSection" | "inputmode"
 > {
   /** Replaces the eye on the toggle button; `visible` is true while the password is shown. */
   visibilityToggleIcon?: (props: { visible: boolean }) => JSX.Element;
 }
 
 export function InputPassword(props: InputPasswordProps) {
-  const [local, inputProps] = splitProps(props, ["visibilityToggleIcon", "ref"]);
+  const inputProps = omit(props, "visibilityToggleIcon", "ref");
   const [visible, setVisible] = createSignal(false);
   let input: HTMLInputElement | undefined;
 
   // Submitted while shown, the field is a text input, and browsers may keep a text input's value
   // in their autofill history. Hiding it on submit sends it as a password.
-  onMount(() => {
+  onSettled(() => {
     const form = input?.form;
     if (!form) return;
-    const hide = () => setVisible(false);
+    // Committed right away: the browser reads the fields as soon as the submit event is done.
+    const hide = () => {
+      setVisible(false);
+      flush();
+    };
     form.addEventListener("submit", hide);
-    onCleanup(() => form.removeEventListener("submit", hide));
+    return () => form.removeEventListener("submit", hide);
   });
 
   return (
@@ -31,7 +36,7 @@ export function InputPassword(props: InputPasswordProps) {
       {...inputProps}
       ref={element => {
         input = element;
-        local.ref?.(element);
+        props.ref?.(element);
       }}
       inputClass={
         inputProps.inputClass ? `bx-InputPassword ${inputProps.inputClass}` : "bx-InputPassword"
@@ -48,7 +53,7 @@ export function InputPassword(props: InputPasswordProps) {
             disabled={inputProps.disabled}
             onClick={() => setVisible(value => !value)}
           >
-            {local.visibilityToggleIcon?.({ visible: visible() }) ??
+            {props.visibilityToggleIcon?.({ visible: visible() }) ??
               (visible() ? <EyeOffIcon /> : <EyeIcon />)}
           </button>
         )

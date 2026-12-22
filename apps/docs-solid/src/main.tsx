@@ -1,7 +1,7 @@
 import "@boltronx/solid-ui/styles.css";
 import "./docs.css";
 
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 
 import { App } from "./App";
 

@@ -78,9 +78,9 @@ describe("modal", () => {
       return <span>Theme: {useContext(Theme)}</span>;
     }
     render(() => (
-      <Theme.Provider value="dark">
+      <Theme value="dark">
         <ModalHost />
-      </Theme.Provider>
+      </Theme>
     ));
     const result = modal.open({
       content: ctx => (
@@ -93,6 +93,20 @@ describe("modal", () => {
     expect(await screen.findByText("Theme: dark")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "OK" }));
     await expect(result).resolves.toBe("ok");
+  });
+
+  it("closes a modal opened in the same task with closeAll", async () => {
+    render(() => <ModalHost />);
+    const result = modal.open({ content: () => <Modal aria-label="Brief">Content</Modal> });
+    modal.closeAll();
+    await expect(result).resolves.toBe("closeAll");
+  });
+
+  it("settles a modal opened in the same task when the ModalHost unmounts", async () => {
+    const { unmount } = render(() => <ModalHost />);
+    const result = modal.open({ content: () => <Modal aria-label="Brief">Content</Modal> });
+    unmount();
+    await expect(result).resolves.toBe("closeAll");
   });
 
   it("settles its open modals when the ModalHost unmounts", async () => {

@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
 import { Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { Loader } from "../Loader/Loader";
 import type { SelectOption } from "../Select/Select";

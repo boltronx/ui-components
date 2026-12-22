@@ -1,4 +1,4 @@
-import { A } from "@solidjs/router";
+import { useHref } from "@solidjs/router";
 
 import { Anchor, Text } from "@boltronx/solid-ui";
 
@@ -8,11 +8,7 @@ export function NotFound() {
   return (
     <Page title="Page not found">
       <Text>
-        This page doesn't exist.{" "}
-        <Anchor component={A} href="/">
-          Go to Getting started
-        </Anchor>
-        .
+        This page doesn't exist. <Anchor href={useHref(() => "/")()}>Go to Getting started</Anchor>.
       </Text>
     </Page>
   );

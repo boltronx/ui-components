@@ -1,5 +1,5 @@
 // The server half of the hydration test: loaded by test/ssr-setup.ts through Vite's SSR pipeline.
-import { generateHydrationScript, renderToString } from "solid-js/web";
+import { generateHydrationScript, renderToString } from "@solidjs/web";
 
 import { KitchenSink } from "./kitchen-sink";
 

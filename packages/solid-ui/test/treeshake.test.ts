@@ -34,7 +34,7 @@ async function bundle(name: string): Promise<string> {
     minify: true,
     format: "esm",
     logLevel: "silent",
-    external: ["solid-js", "solid-js/*"]
+    external: ["solid-js", "solid-js/*", "@solidjs/web"]
   });
   return result.outputFiles[0]!.text;
 }

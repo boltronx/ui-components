@@ -1,8 +1,8 @@
-import type { JSX } from "solid-js";
-import { createEffect, createMemo, createUniqueId, splitProps } from "solid-js";
+import { createEffect, createMemo, createUniqueId, omit, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { afterFormReset, onFormReset } from "../../utils/form";
-import { type BaseProps, cx } from "../../utils/style";
+import { ariaBoolean, type BaseProps, cx } from "../../utils/style";
 import { describedBy, fieldIds } from "../Field/Field";
 import { useReadOnly } from "../ReadOnly/ReadOnly";
 
@@ -59,7 +59,8 @@ const ROW_CLICK_EXCLUDED =
  * reset and validate alike; a switch adds role="switch" and draws its own track around the input.
  */
 export function CheckboxControl(props: CheckboxControlProps) {
-  const [local, rest] = splitProps(props, [
+  const rest = omit(
+    props,
     "class",
     "style",
     "id",
@@ -74,36 +75,37 @@ export function CheckboxControl(props: CheckboxControlProps) {
     "rootProps",
     "renderControl",
     "ref"
-  ]);
+  );
 
   const generatedId = createUniqueId();
-  const inputId = () => local.id ?? `bx-${local.variant}-${generatedId}`;
-  const isReadOnly = useReadOnly(() => local.readOnly === true);
+  const inputId = () => props.id ?? `bx-${props.variant}-${generatedId}`;
+  const isReadOnly = useReadOnly(() => props.readOnly === true);
   // Props the event handlers read, as memos: a handler has no reactive owner, and reading a prop
   // written as a condition (`indeterminate={some() && !all()}`) there would make Solid create a
   // computation that is never disposed.
-  const indeterminate = createMemo(() => local.indeterminate === true);
+  const indeterminate = createMemo(() => props.indeterminate === true);
   const checked = createMemo(() => rest.checked);
   const disabled = createMemo(() => rest.disabled === true);
   let input: HTMLInputElement | undefined;
 
   // `indeterminate` is a DOM property with no HTML attribute, so it is set on the element.
-  createEffect(() => {
-    if (input) input.indeterminate = indeterminate();
+  createEffect(indeterminate, value => {
+    if (input) input.indeterminate = value;
   });
 
   // A controlled box shows the parent's state, so a click or a reset is undone once it finishes.
   // A click has toggled the box before its events, so a microtask is late enough for it; a reset
-  // restores the box after its event, so that waits for afterFormReset.
-  const restore = (checked: boolean | undefined, schedule = queueMicrotask) => {
-    if (checked === undefined) return;
+  // restores the box after its event, so that waits for afterFormReset. The state is read then, not
+  // now: a parent's write in onChange is only committed in a microtask queued ahead of this one.
+  const restore = (schedule = queueMicrotask) => {
     schedule(() => {
-      if (input) input.checked = checked;
+      const state = untrack(checked);
+      if (input && state !== undefined) input.checked = state;
     });
   };
   onFormReset(
     () => input,
-    () => restore(checked(), afterFormReset)
+    () => restore(afterFormReset)
   );
 
   const control = (
@@ -111,23 +113,23 @@ export function CheckboxControl(props: CheckboxControlProps) {
       type="checkbox"
       ref={el => {
         input = el;
-        if (local.defaultChecked !== undefined) el.defaultChecked = local.defaultChecked;
-        local.ref?.(el);
+        if (props.defaultChecked !== undefined) el.defaultChecked = props.defaultChecked;
+        props.ref?.(el);
       }}
       id={inputId()}
-      class={local.variant === "switch" ? "bx-Switch-input" : "bx-Checkbox-input"}
+      class={props.variant === "switch" ? "bx-Switch-input" : "bx-Checkbox-input"}
       name={rest.name}
       value={rest.value ?? "on"}
       // Solid assigns `checked` after the ref, so uncontrolled boxes start from defaultChecked here.
-      checked={rest.checked ?? local.defaultChecked}
+      checked={rest.checked ?? props.defaultChecked}
       disabled={rest.disabled}
       required={rest.required}
-      role={local.variant === "switch" ? "switch" : undefined}
+      role={props.variant === "switch" ? "switch" : undefined}
       aria-label={rest["aria-label"]}
       aria-labelledby={rest["aria-labelledby"]}
-      aria-readonly={isReadOnly() || undefined}
-      aria-invalid={local.error ? true : undefined}
-      aria-describedby={describedBy(inputId(), local)}
+      aria-readonly={ariaBoolean(isReadOnly() || undefined)}
+      aria-invalid={ariaBoolean(props.error ? true : undefined)}
+      aria-describedby={describedBy(inputId(), props)}
       onClick={event => {
         if (isReadOnly()) event.preventDefault();
       }}
@@ -135,21 +137,21 @@ export function CheckboxControl(props: CheckboxControlProps) {
         // The click has cleared `indeterminate`; like `checked`, it stays what the parent says.
         if (indeterminate()) event.currentTarget.indeterminate = true;
         rest.onChange?.(event);
-        // Read after onChange, so a parent that updates right away keeps the new state.
-        restore(checked());
+        // After onChange, so a parent that updates right away keeps the new state.
+        restore();
       }}
     />
   );
 
   return (
     <div
-      {...local.rootProps}
-      class={cx("bx-Checkbox", local.variant === "switch" && "bx-Switch", local.class)}
-      style={local.style}
+      {...props.rootProps}
+      class={cx("bx-Checkbox", props.variant === "switch" && "bx-Switch", props.class)}
+      style={props.style}
       data-readonly={isReadOnly() ? "" : undefined}
       data-disabled={rest.disabled ? "" : undefined}
-      data-align-start={local.description ? "" : undefined}
-      data-label-position={local.labelPosition === "left" ? "left" : undefined}
+      data-align-start={props.description ? "" : undefined}
+      data-label-position={props.labelPosition === "left" ? "left" : undefined}
       onClick={event => {
         // The whole row toggles, not just the box and its label, except for a click that is a
         // control's own, e.g. a link to the terms in the description.
@@ -162,22 +164,22 @@ export function CheckboxControl(props: CheckboxControlProps) {
         input?.click();
       }}
     >
-      {local.renderControl ? local.renderControl(control) : control}
-      {local.label || local.description || local.error ? (
+      {props.renderControl ? props.renderControl(control) : control}
+      {props.label || props.description || props.error ? (
         <div class="bx-Checkbox-body">
-          {local.label ? (
+          {props.label ? (
             <label class="bx-Checkbox-label" for={inputId()}>
-              {local.label}
+              {props.label}
             </label>
           ) : null}
-          {local.description ? (
+          {props.description ? (
             <p id={fieldIds(inputId()).description} class="bx-Checkbox-description">
-              {local.description}
+              {props.description}
             </p>
           ) : null}
           {/* Always there while the body is, so its live region speaks when an error appears. */}
           <p id={fieldIds(inputId()).error} class="bx-Checkbox-error" aria-live="polite">
-            {local.error}
+            {props.error}
           </p>
         </div>
       ) : null}

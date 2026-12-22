@@ -1,18 +1,10 @@
-import type { JSX } from "solid-js";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  createUniqueId,
-  For,
-  onCleanup,
-  Show,
-  splitProps
-} from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { ChevronDownIcon } from "../../icons";
 import { createSearchCall } from "../../utils/debounce";
 import { createControllableSignal, onFormReset } from "../../utils/form";
+import { ariaBoolean } from "../../utils/style";
 import { ComboboxOptionContent, ComboboxState, minLengthHint } from "../Combobox/Combobox";
 import { FloatingPanel } from "../FloatingPanel/FloatingPanel";
 import { Input, type InputProps } from "../Input/Input";
@@ -27,7 +19,7 @@ export interface AutocompleteProps extends Omit<
   | "min"
   | "max"
   | "step"
-  | "inputMode"
+  | "inputmode"
   | "pattern"
   | "value"
   | "defaultValue"
@@ -73,7 +65,8 @@ export interface AutocompleteProps extends Omit<
 }
 
 export function Autocomplete(props: AutocompleteProps) {
-  const [, inputProps] = splitProps(props, [
+  const inputProps = omit(
+    props,
     "options",
     "value",
     "defaultValue",
@@ -91,7 +84,7 @@ export function Autocomplete(props: AutocompleteProps) {
     "onKeyDown",
     "ref",
     "class"
-  ]);
+  );
   const generatedId = createUniqueId();
   const inputId = () => props.id ?? `bx-autocomplete-${generatedId}`;
   const listboxId = () => `${inputId()}-listbox`;
@@ -149,8 +142,7 @@ export function Autocomplete(props: AutocompleteProps) {
 
   // Nothing is highlighted until the arrow keys move there: the field takes free text, so Enter
   // must keep what was typed rather than swap in the first suggestion.
-  createEffect(() => {
-    visibleOptions();
+  createEffect(visibleOptions, () => {
     setActiveIndex(-1);
   });
 
@@ -244,10 +236,10 @@ export function Autocomplete(props: AutocompleteProps) {
     if (!field?.contains(target) && !dropdownRef?.contains(target)) closeDropdown();
   };
 
-  createEffect(() => {
-    if (!open()) return;
+  createEffect(open, isOpen => {
+    if (!isOpen) return;
     document.addEventListener("mousedown", closeOnOutsideClick);
-    onCleanup(() => document.removeEventListener("mousedown", closeOnOutsideClick));
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   });
 
   return (
@@ -261,7 +253,7 @@ export function Autocomplete(props: AutocompleteProps) {
         autocomplete="off"
         aria-autocomplete="list"
         aria-controls={listboxId()}
-        aria-expanded={panelOpen()}
+        aria-expanded={ariaBoolean(panelOpen())}
         aria-activedescendant={
           panelOpen() && !hint() && activeIndex() >= 0
             ? `${listboxId()}-${activeIndex()}`
@@ -331,8 +323,8 @@ export function Autocomplete(props: AutocompleteProps) {
                     data-active={index() === activeIndex() ? "" : undefined}
                     data-disabled={option.disabled ? "" : undefined}
                     role="option"
-                    aria-selected={index() === activeIndex()}
-                    aria-disabled={option.disabled}
+                    aria-selected={ariaBoolean(index() === activeIndex())}
+                    aria-disabled={ariaBoolean(option.disabled)}
                     onMouseEnter={() => !option.disabled && setActiveIndex(index())}
                     onMouseDown={event => event.preventDefault()}
                     onClick={() => submitOption(option)}

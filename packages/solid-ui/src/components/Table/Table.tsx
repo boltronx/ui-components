@@ -1,17 +1,8 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  type JSX,
-  onCleanup,
-  onMount,
-  Show,
-  untrack
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { type JSX } from "@solidjs/web";
 
 import { FolderEmptyIcon } from "../../icons";
-import { type BaseProps, cx, mergeStyle } from "../../utils/style";
+import { ariaBoolean, type BaseProps, cx, mergeStyle } from "../../utils/style";
 import { Loader } from "../Loader/Loader";
 import { Pagination } from "../Pagination/Pagination";
 import { ScrollArea } from "../ScrollArea/ScrollArea";
@@ -168,20 +159,19 @@ export function Table<T>(props: TableProps<T>) {
     measureScroll();
   }
 
-  onMount(() => {
+  onSettled(() => {
     measure();
     const observer = new ResizeObserver(measure);
     if (root) observer.observe(root);
     if (table) observer.observe(table);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
   // Column widths change with the content, so offsets are measured again after each render.
-  createEffect(() => {
-    columns();
-    void props.data;
-    queueMicrotask(measure);
-  });
+  createEffect(
+    () => [columns(), props.data],
+    () => queueMicrotask(measure)
+  );
 
   const stickyStyle = (index: number, fixed: TableColumn<T>["fixed"]) => {
     if (!fixed || stacked()) return undefined;
@@ -233,7 +223,7 @@ export function Table<T>(props: TableProps<T>) {
           ref={element => (table = element)}
           class="bx-Table-table"
           aria-label={props["aria-label"]}
-          aria-busy={props.loading || undefined}
+          aria-busy={ariaBoolean(props.loading || undefined)}
           data-scrolled-left={scrolledFromLeft() ? "" : undefined}
           data-scrollable-right={canScrollRight() ? "" : undefined}
           style={stacked() ? undefined : { "min-width": props.minWidth ?? "40rem" }}

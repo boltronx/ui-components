@@ -4,7 +4,7 @@ export const meta = {
     "The table shows the page you give it; fetch each page however you like. loading keeps the rows visible under an overlay."
 };
 
-import { createResource, createSignal } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 
 import { Table, type TableColumn } from "@boltronx/solid-ui";
 
@@ -35,14 +35,29 @@ const columns: TableColumn<Item>[] = [
 
 export default function Demo() {
   const [page, setPage] = createSignal(1);
-  const [rows] = createResource(page, fetchPage, { initialValue: [] });
+  const [rows, setRows] = createSignal<Item[]>([]);
+  const [loading, setLoading] = createSignal(true);
+  // Fetches each page as it is chosen; the last page stays shown until the next one arrives.
+  createEffect(page, current => {
+    let stale = false;
+    setLoading(true);
+    void fetchPage(current).then(items => {
+      if (stale) return;
+      setRows(items);
+      setLoading(false);
+    });
+    // A page chosen before this one arrived makes it stale.
+    return () => {
+      stale = true;
+    };
+  });
 
   return (
     <Table
       aria-label="Inventory"
       columns={columns}
-      data={rows.latest}
-      loading={rows.loading}
+      data={rows()}
+      loading={loading()}
       minWidth="24rem"
       pagination={{
         page: page(),

@@ -37,13 +37,12 @@ describe("Navlink", () => {
     const parent = screen.getByRole("button", { name: "Docs" });
     expect(parent).toHaveAttribute("aria-expanded", "false");
     // Closed groups are inert, so their links are out of the tab order and the accessibility tree.
-    // Solid sets the property, which jsdom doesn't reflect to the attribute as browsers do.
     const collapse = () => screen.getByText("Intro").closest<HTMLElement>(".bx-Navlink-collapse")!;
-    expect(collapse().inert).toBe(true);
+    expect(collapse()).toHaveAttribute("inert");
 
     await userEvent.click(parent);
     expect(parent).toHaveAttribute("aria-expanded", "true");
-    expect(collapse().inert).toBe(false);
+    expect(collapse()).not.toHaveAttribute("inert");
 
     await userEvent.click(parent);
     expect(parent).toHaveAttribute("aria-expanded", "false");
