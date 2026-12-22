@@ -20,4 +20,4 @@ overrides:
 # export condition, which the apps' Solid compiler builds) to the Solid 2 APIs, and the peer
 # override above accepts Solid 2. Remove both once Tabler releases icons for Solid 2.
 patchedDependencies:
-  "@tabler/icons-solidjs@3.59.0": patches/@tabler__icons-solidjs@3.59.0.patch
+  "@tabler/icons-solidjs@3.60.0": patches/@tabler__icons-solidjs@3.60.0.patch
